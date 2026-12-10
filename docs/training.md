@@ -53,6 +53,76 @@ python -m src.train --validation-games 20
 
 Every generation's elite is tested in 2 fresh scenarios by default in both training modes. Use `--validation-games 20` (or another positive count) for a larger suite. Ball and paddle positions and ball direction vary, game duration ranges from 6–18 seconds, and both paddles use a width from 50–120 pixels. The target remains at least 95% wins and 90% CPU shutouts. With 2 games, both must be wins and CPU shutouts, and the small sample provides limited evidence of reliability. Reaching the target is recorded and shown in green in the rendered `src.main` window; it is informational only, and training continues.
 
+## Headless learning benchmark
+
+The manually dispatched **Headless benchmark** GitHub Actions workflow trains
+one seeded population on a CPU runner and evaluates each generation's saved
+fitness winner against the same separately seeded scenarios. Open the
+repository's **Actions** tab, choose **Headless benchmark**, select **Run
+workflow**, and enter the run parameters. The evaluation seed must differ from
+the training seed modulo `2**32`. The workflow defaults to five generations,
+20 individuals, and 20 benchmark games per generation; adjust these values for
+the desired evidence and compute budget. Ordinary training validation still
+uses two fresh games per generation and remains separate from the benchmark.
+
+Download the `headless-benchmark-...` artifact from the completed workflow run:
+
+| Artifact | Contents |
+|---|---|
+| `training/<timestamp>/` | Original settings, metrics, validation results, elite and per-generation checkpoints |
+| `results/benchmark.csv` | Per-generation wins, losses, ties, rates, aggregate scores, mean score difference and checkpoint SHA-256 |
+| `results/scenarios.jsonl` | Initial scenario parameters and outcomes for every checkpoint and game |
+| `results/win-rate.svg`, `results/score-difference.svg` | Learning curves against the fixed suite |
+| `results/provenance.json`, `results/requirements-freeze.txt` | Seeds, settings, evaluation revision, environment, benchmark command and installed package versions |
+| `results/complete.json` | Completion marker and expected generation and game counts |
+| `commands.txt`, `training.log`, `benchmark.log` | Actual workflow commands and logs |
+
+Win rate counts only games in which the AI scores more than the CPU; ties are
+not wins. Score difference is AI points minus CPU points, averaged over games.
+A CPU shutout means zero CPU points, including a scoreless tie, so it is not
+necessarily a win. Training fitness is a separate composite score and is not a
+win rate. Generation zero is the first generation's fitness winner, not a
+random-agent baseline; the saved winner is not necessarily the best-ever
+model. Fixed scenarios improve comparability, but repeated evaluation on one
+suite and a single training seed do not establish generalization or
+training-run variability. The graphs describe performance against this CPU
+opponent only; they do not prove that training improved the AI.
+
+The workflow has finite hosted-runner limits (up to 300 minutes for training,
+55 minutes for evaluation, and 360 minutes for the job). Actual runtime
+depends strongly on generation count, population, timing settings and
+evaluation games. Increase the evaluation count for stronger evidence, but
+reduce the workload if it exceeds the limits. Training cannot resume from its
+checkpoints. Failed steps retain available files when artifact upload can run;
+a failed, cancelled or timed-out run is not a completed benchmark and may have
+no artifact.
+The benchmark writes `complete.json` only after all evaluations and graphs are
+finished; do not treat partial results without it as a completed benchmark.
+
+For a manual reproduction on a compatible machine, check out the recorded
+commit, reconstruct the Python environment using the recorded package versions
+and CPU PyTorch wheel source, and use the commands in `commands.txt`. Training
+creates a new timestamped directory, so update the evaluator's `--run-dir` to
+that new directory and choose an unused `--output-dir`. The paths and `xvfb-run`
+prefix are specific to the Linux workflow; adjust paths or the display setup
+for the machine in use. The standalone evaluator can also be run against an
+already completed headless run:
+
+```console
+python -m scripts.benchmark_training --run-dir runs/<timestamp> --output-dir benchmark-results --seed 10001 --games 20
+```
+
+The output directory must not already exist. The helper requires all configured
+generations in `metrics.csv` and `validation.csv` and their elite checkpoints;
+missing or incomplete inputs fail rather than producing a partial curve.
+Provenance records whether tracked files were modified, but it does not preserve
+local modifications. The workflow trains and evaluates the same checkout; for
+an existing run evaluated separately, the recorded revision describes the
+evaluator, not necessarily the training code. Seeds and version records support
+reproduction in a matching environment; exact results are not guaranteed
+across hardware, operating systems, PyTorch versions, or devices. Only load
+trusted checkpoints.
+
 ## Command-line examples
 
 ```bash

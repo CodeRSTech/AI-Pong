@@ -176,6 +176,13 @@ target, or a resumable training checkpoint. Every invocation starts a fresh
 population. See the [1.4.0 release notes](docs/releases/1.4.0.md) for exact
 artifact schemas, CLI defaults, and migration details.
 
+To collect a reproducible learning curve without running on a desktop, start
+the manually dispatched **Headless benchmark** workflow in GitHub Actions. It
+evaluates each generation's elite on a fixed seeded suite and publishes graphs
+and underlying results as a downloadable artifact. See the
+[benchmark guide](docs/training.md#headless-learning-benchmark) for parameters,
+reproduction, and interpretation limits.
+
 ## Configuration
 
 Defaults in `src/variables.py`:
@@ -215,6 +222,7 @@ Install the development extras with `python -m pip install -e ".[dev]"`, then ru
 | Generated paddle-hit, wall-bounce, and scoring sounds in rendered play    | Available       |
 | Per-run folders with settings, metrics, validation, and checkpoints       | Available       |
 | Randomized elite validation and ongoing-training success indicator        | Available       |
+| Headless fixed-scenario benchmark and downloadable learning curves         | Available       |
 | Gameplay demo GIF                                                         | Available       |
 
 To add the demo, record a short gameplay session (showing both the play area and network panel), trim it to a few seconds, resize/optimize it as a GIF, and save it as `assets/demo.gif`. Then replace the demo-capture comment near the top of this README with an image link to that file.
