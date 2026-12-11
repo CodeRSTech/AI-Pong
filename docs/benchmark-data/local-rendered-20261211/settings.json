@@ -1,0 +1,45 @@
+{
+  "created_at": "2026-12-11T14:14:46.214682+05:30",
+  "seed": 456457,
+  "population_size": 200,
+  "generations": 30,
+  "render": true,
+  "timeout_seconds": 25.0,
+  "fps": 144,
+  "speed": 2.5,
+  "steps_per_frame": 15,
+  "output_directory": "runs\\20261211T141446.213409",
+  "elite_factor": 0.1,
+  "crossover_rate": 0.4,
+  "mutation_scale": 0.2,
+  "mutation_probability": 0.1,
+  "python_version": "3.14.3",
+  "numpy_version": "2.5.4",
+  "torch_version": "2.14.1+cpu",
+  "torch_device": "cpu",
+  "torch_threads": 1,
+  "sound_enabled": true,
+  "variables": {
+    "WIDTH": 476,
+    "HEIGHT": 500,
+    "FPS": 144,
+    "TIME_OUT": 12,
+    "SPEED": 2.5,
+    "STEPS_PER_FRAME": 15,
+    "PANEL_WIDTH": 640
+  },
+  "validation": {
+    "seed": 456457,
+    "games": 2,
+    "duration_range_seconds": [
+      6.0,
+      18.0
+    ],
+    "paddle_width_range_pixels": [
+      50,
+      120
+    ],
+    "win_rate_target": 0.95,
+    "shutout_rate_target": 0.9
+  }
+}
