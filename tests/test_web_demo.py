@@ -149,8 +149,13 @@ def test_browser_inference_and_physics_match_python(browser, web_site):
         expected = player.neural_net(torch.tensor(observations, dtype=torch.float32)).numpy()
 
     scenarios = []
-    for x, y, vx, vy in [(200, 250, 1, 4), (3, 250, -1, 4), (230, 487, 1, 4),
-                         (245, 10, 1, -4), (200, 499, 1, 4), (200, 1, 1, -4)]:
+    for x, y, vx, vy in [
+        (200, 250, 1, 4), (3, 250, -1, 4),
+        (218, 487, 0, 4), (258, 487, 0, 4),
+        (218, 10, 0, -4), (258, 10, 0, -4),
+        (230, 487, 1, 4), (245, 10, 1, -4),
+        (200, 499, 1, 4), (200, 1, 1, -4),
+    ]:
         player.reset_scores()
         zone = PlayZone(476, 500, 2.5, player)
         zone.ball.pos_x, zone.ball.pos_y = x, y

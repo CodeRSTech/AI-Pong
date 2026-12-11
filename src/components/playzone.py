@@ -123,7 +123,7 @@ class PlayZone:
         ball_top = ball.pos_y - ball.height / 2
         ball_bottom = ball.pos_y + ball.height / 2
         ai_paddle = self.ai_paddle
-        if not (
+        if ball.speed.y > 0 and not (
             ball_right < ai_paddle.pos_x - ai_paddle.width / 2
             or ball_left > ai_paddle.pos_x + ai_paddle.width / 2
             or ball_bottom < ai_paddle.pos_y - ai_paddle.height / 2
@@ -136,7 +136,7 @@ class PlayZone:
         ball_top = ball.pos_y - ball.height / 2
         ball_bottom = ball.pos_y + ball.height / 2
         cpu_paddle = self.cpu_paddle
-        if not (
+        if ball.speed.y < 0 and not (
             ball_right < cpu_paddle.pos_x - cpu_paddle.width / 2
             or ball_left > cpu_paddle.pos_x + cpu_paddle.width / 2
             or ball_bottom < cpu_paddle.pos_y - cpu_paddle.height / 2
@@ -152,13 +152,16 @@ class PlayZone:
         ai_player = self.ai_player
         ball.flip_y()
         skew_ball_direction(ball, paddle, is_cpu=player_is_cpu)
+        if player_is_cpu:
+            ball.pos_y = paddle.bottom + ball.height / 2
+        else:
+            ball.pos_y = paddle.top - ball.height / 2
         self._emit_sound_event("paddle")
         if player_is_cpu:
             ai_player.scores['CPU Hits'] += 1
         else:
             ai_player.scores['Player Hits'] += 1
             ai_player.add_hit_to_streak()
-        self.update_variables()
 
     def _emit_sound_event(self, event: str) -> None:
         """Notify the rendered game; headless zones have no event listener."""

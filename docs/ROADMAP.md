@@ -19,5 +19,24 @@ The evolutionary design and current gameplay rules are described in the [archite
 The following code-level TODOs were moved here for filing as focused GitHub issues:
 
 - Revisit CPU paddle tracking so its response is more adaptive to the ball's distance and trajectory.
-- Prevent the ball from sticking to a paddle after a collision by resolving overlap before the next update.
 - Constrain respawn coordinates to a centered safe area that keeps the ball in play.
+
+## Proposed mutually exclusive actions (assessment required)
+
+The current network has two independent Left and Right outputs; both or
+neither mean no movement. A possible future design uses three mutually
+exclusive Left/Stay/Right outputs, changing **7 → 8 → 6 → 2** to
+**7 → 8 → 6 → 3**. This is a proposal, not an implemented change. Before
+choosing a decoding rule or implementing it, assess the tradeoffs and get
+approval. In particular:
+
+| Surface | Required assessment if adopted |
+|---|---|
+| Network, GA and checkpoints | Change output shape and batched inference; decide how to retrain or migrate old checkpoints without silently misinterpreting weights. |
+| Gameplay, validation and tests | Define exclusive decoding and tie behavior, update labels and tests, and compare behavior without conflating physics changes. |
+| Browser and export | Update exporter validation, JSON schema/compatibility, JavaScript inference and parity tests; explicitly select a compatible model. |
+| Traces and animations | Review gameplay trace schema, validation, decision scenes and existing recorded clips; regenerate or clearly label incompatible examples. |
+| Diagrams and documentation | Regenerate `docs/images/neural-network.svg` and relevant crossover diagrams; update [neural network](architecture/neural-network.md), all architecture references and labels. |
+| Homepage media | Review `assets/demo.gif`, homepage text and other embedded visuals; replace with suitable new footage or label historical media accurately. |
+
+This assessment does not imply a three-output policy will improve play.

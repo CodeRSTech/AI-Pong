@@ -1,8 +1,9 @@
 import pytest
+from types import SimpleNamespace
 
 from src.components import Ball, Vec2
 from src.components.rectangle import Rectangle
-from src.utils.functions import squash
+from src.utils.functions import skew_ball_direction, squash
 
 
 def test_rectangle_edges_use_y_down_space():
@@ -43,3 +44,22 @@ def test_squash_is_bounded_and_monotonic():
     assert squash(0, 10) == 0
     assert squash(1000, 10) == pytest.approx(10)
     assert squash(1, 10) < squash(2, 10)
+
+
+@pytest.mark.parametrize("is_cpu", [False, True])
+@pytest.mark.parametrize(("offset", "expected_x"), [(-80, -2.5), (-20, -1.294095), (0, 0), (20, 1.294095), (80, 2.5)])
+def test_paddle_steering_is_symmetric_and_clamped(is_cpu, offset, expected_x):
+    ball = SimpleNamespace(center_x=offset, speed=Vec2(0, 5 if is_cpu else -5))
+    paddle = SimpleNamespace(center_x=0, width=80)
+    skew_ball_direction(ball, paddle, is_cpu)
+    assert ball.speed.x == pytest.approx(expected_x, abs=1e-5)
+    assert ball.speed.magnitude() == pytest.approx(5)
+    assert ball.speed.y * (1 if is_cpu else -1) > 0
+
+
+@pytest.mark.parametrize("is_cpu", [False, True])
+def test_paddle_steering_keeps_angled_ball_moving_away(is_cpu):
+    ball = SimpleNamespace(center_x=40, speed=Vec2(5, 0.1 if is_cpu else -0.1))
+    skew_ball_direction(ball, SimpleNamespace(center_x=0, width=80), is_cpu)
+    assert ball.speed.magnitude() == pytest.approx((25.01) ** 0.5)
+    assert ball.speed.y * (1 if is_cpu else -1) > 0

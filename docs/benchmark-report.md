@@ -1,5 +1,49 @@
 # Benchmark findings and algorithm limitations
 
+## Local rendered run and collision investigation
+
+The local rendered run started at 14:14 on December 11, 2026 and completed
+30 generations with 200 individuals, training seed `456457`, 25-second
+generations and two fresh validation games per generation. The generation 0
+fitness winner scored 11–35 during training and lost both validation games;
+the generation 29 winner scored 5–0 during training and won both validation
+games, but did not shut out the CPU in either. Across the changing elites and
+their changing validation scenarios there were 42 wins, 18 losses and 2
+shutouts. These are not 60 trials of one player or a fixed test suite. See the
+local [settings](benchmark-data/local-rendered-20261211/settings.json),
+[metrics](benchmark-data/local-rendered-20261211/metrics.csv),
+[validation](benchmark-data/local-rendered-20261211/validation.csv) and
+[scenarios](benchmark-data/local-rendered-20261211/validation_scenarios.jsonl).
+The generation-29 checkpoint SHA-256 is
+`e26eedfa89a5680c7b883d1e445837371d1bcfe5a3425e3de4cfca599d9d10e7`.
+
+The user observed a tendency to remain at the right edge and some near misses.
+In short pre-fix replays of the local generation 0, 10 and 29 elites on seeds
+72601–72603, respectively 435, 398 and 8 of 3,000 decisions were within 20
+pixels of the rightmost legal paddle center. This limited sample does not
+establish why a particular player stays near an edge. On generation 29, seed
+72602, the old simulation counted hits at four consecutive decisions
+(786–789) before a CPU point at decision 790. Separate collision tests
+confirmed that overlapping, unseparated contacts could count repeatedly.
+
+The old impact steering also used floor division: for an 80-pixel paddle,
+offsets of -20 and +20 pixels produced -30° and 0° changes respectively.
+That asymmetry was not the intended continuous, symmetric response. The
+current simulation now separates a paddle contact and uses continuous signed
+steering, with up to 30° at either edge; browser physics matches. See
+[simulation rules](architecture/simulation-rendering.md). These changes
+address confirmed physics defects, not proof that all near misses or the
+observed right-side tendency are fixed. Old trace results and old training
+scores were produced under the former rules and cannot be reproduced exactly
+using the new physics. No new training has yet established a performance gain.
+
+Selection retains three copies of each elite and chooses other survivors
+probabilistically before restricting the mating pool. That can reduce variety,
+but the saved artifacts do not record sufficient population-wide genetic
+diversity to establish that it caused the observed behavior. Measuring
+diversity is a future investigation, not a reason to change GA or fitness
+constants without evidence.
+
 ## What this run shows
 
 The [cloud run](https://github.com/CodeRSTech/AI-Pong/actions/runs/48629337279)
@@ -73,9 +117,10 @@ all action counts, checkpoint hashes, scores and observed miss geometry.
 It was generated on CPU with Python 3.14.3, NumPy 2.5.4 and PyTorch
 2.14.1+cpu using the code in this revision; the underlying simulation code
 was based on benchmark commit `be3eb8ed331688bf97963078ed8aa845cd1f25c9`.
-For each saved checkpoint, the following command can reproduce the trace
-method; pass the three checkpoint paths and seeds together to reproduce the
-table. Keep the output path unused:
+To reproduce the historical trace table, check out commit `b511beb`, which
+contains the diagnostic helper and the pre-correction physics. The command
+below illustrates the trace method; on current code it uses the corrected
+physics and will produce different results. Keep the output path unused:
 
 ```powershell
 python -m scripts.diagnose_checkpoints --checkpoint "headless-benchmark-48629337279-1\training\20261210T193318.503353\checkpoints\p0gen0.pt" --checkpoint "headless-benchmark-48629337279-1\training\20261210T193318.503353\checkpoints\p0gen28.pt" --checkpoint "headless-benchmark-48629337279-1\training\20261210T193318.503353\checkpoints\p0gen29.pt" --seed 72601 --seed 72602 --seed 72603 --steps 1000 --output diagnostic-results.json
@@ -93,7 +138,7 @@ using the original fixed suite, so that suite is not a held-out test.
 | Fitness includes movement and hit bonuses as well as score difference. Selection can favor a high composite score rather than a good win rate. | Test a simpler objective or reduced movement incentives; retain diagnostic fitness breakdowns. | Recalculate contributions and compare candidate objectives with the same scenarios and seeds. A correlation is not proof of cause. |
 | Each individual is selected from its own training experience, while only two fresh games and two fixed benchmark scenarios assess elites here. | Train or rank candidates over more varied starting states and reserve separate evaluation seeds. | Repeat full experiments with independent training seeds and held-out scenarios; measure variability and compute cost. |
 | Elitism and reproduction can reduce population diversity; the best training-fitness player can vary between generations. | Measure diversity and experiment with selection pressure or additional varied candidates. | Track population diversity and held-out performance over multiple runs before changing GA constants. |
-| Ball and paddle physics are discrete; scoring occurs before paddle collision checks, and the AI and CPU use different movement policies. Some misses may be caused or amplified by simulation rules rather than the network. | Add targeted collision-edge tests and compare an explicit rule-based interception baseline under identical physics. Consider swept collision only if a reproducible defect is demonstrated. | Replay edge cases with pre-action state and collision geometry; report ties and score margins. A baseline is not present in the published traces. |
+| Ball and paddle physics are discrete; scoring occurs before paddle collision checks, and the AI and CPU use different movement policies. The asymmetric steering and repeated-contact defects described above are now corrected. | Compare an explicit rule-based interception baseline under identical physics. Consider swept collision only if another reproducible defect is demonstrated. | Replay edge cases with pre-action state and collision geometry; report ties and score margins. A baseline is not present in the published traces. |
 
 None of these proposed changes is a verified fix. Evaluate one change at a
 time, preserve the current model and comparable settings, and use more

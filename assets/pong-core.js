@@ -101,17 +101,13 @@
   function bounce(state, paddle, isCPU) {
     const ball = state.ball;
     ball.vy *= -1;
-    const angle = Math.acos(clamp(ball.vx / Math.hypot(ball.vx, ball.vy), -1, 1)) * 180 / Math.PI;
-    // Python uses floor division, not truncation, for the hit-position influence.
-    const influence = Math.floor((ball.x - paddle.x) / (paddle.width / 2));
-    const rotation = angle > 15 ? influence * 30 * (isCPU ? -1 : 1) : 0;
-    const radians = rotation * Math.PI / 180;
-    const {vx, vy} = ball;
-    ball.vx = vx * Math.cos(radians) - vy * Math.sin(radians);
-    ball.vy = vx * Math.sin(radians) + vy * Math.cos(radians);
-    const newAngle = Math.acos(clamp(ball.vx / Math.hypot(ball.vx, ball.vy), -1, 1));
-    if (newAngle === 0) ball.vy = 0.2;
-    integrate(ball);
+    const magnitude = Math.hypot(ball.vx, ball.vy);
+    const offset = clamp((ball.x - paddle.x) / (paddle.width / 2), -1, 1);
+    const angle = clamp(Math.atan2(ball.vx, Math.abs(ball.vy)) + offset * Math.PI / 6,
+      -89 * Math.PI / 180, 89 * Math.PI / 180);
+    ball.vx = magnitude * Math.sin(angle);
+    ball.vy = magnitude * Math.cos(angle) * (isCPU ? 1 : -1);
+    ball.y = paddle.y + (isCPU ? 1 : -1) * (paddle.height + ball.height) / 2;
   }
 
   function step(state, model, random = Math.random) {
@@ -132,8 +128,8 @@
       state.scores.ai += 1;
       serve(state, random);
     }
-    if (collides(ball, state.ai)) bounce(state, state.ai, false);
-    if (collides(ball, cpu)) bounce(state, cpu, true);
+    if (ball.vy > 0 && collides(ball, state.ai)) bounce(state, state.ai, false);
+    if (ball.vy < 0 && collides(ball, cpu)) bounce(state, cpu, true);
     integrate(ball);
   }
 

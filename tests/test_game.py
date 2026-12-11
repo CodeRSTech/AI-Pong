@@ -34,6 +34,70 @@ def test_paddle_collision_counts_edge_touch_as_a_hit():
     assert zone.ai_player.scores["Player Hits"] == 1
 
 
+def test_overlapping_ball_bounces_once_and_separates():
+    game = Game([IndividualPlayer()], width=400, height=500, timeout=-1)
+    zone = game.zones[0]
+    zone.ball.center = (zone.ai_paddle.pos_x - 20, zone.ai_paddle.top + 2)
+    zone.ball.speed = Vec2(-2, 3)
+    zone.update()
+    assert zone.ai_player.scores["Player Hits"] == 1
+    assert zone.ball.bottom < zone.ai_paddle.top
+    for _ in range(4):
+        zone.update()
+    assert zone.ai_player.scores["Player Hits"] == 1
+    assert zone.ai_player.scores["CPU"] == 0
+
+
+def test_overlapping_ball_moving_away_does_not_count_another_hit():
+    zone = Game([IndividualPlayer()], width=400, height=500, timeout=-1).zones[0]
+    zone.ball.center = (zone.ai_paddle.pos_x, zone.ai_paddle.top)
+    zone.ball.speed = Vec2(0, -2)
+    zone.check_collisions()
+    assert zone.ai_player.scores["Player Hits"] == 0
+
+
+def test_score_boundary_takes_precedence_over_paddle_overlap():
+    zone = Game([IndividualPlayer()], width=400, height=500, timeout=-1).zones[0]
+    zone.ball.center = (zone.ai_paddle.pos_x, 495)
+    zone.ball.speed = Vec2(0, 2)
+    zone.check_collisions()
+    assert zone.ai_player.scores["CPU"] == 1
+    assert zone.ai_player.scores["Player Hits"] == 0
+
+
+def test_cpu_contact_separates_and_does_not_repeat():
+    zone = Game([IndividualPlayer()], width=400, height=500, timeout=-1).zones[0]
+    zone.ball.center = (zone.cpu_paddle.pos_x, zone.cpu_paddle.bottom - 2)
+    zone.ball.speed = Vec2(0, -3)
+    zone.update()
+    assert zone.ai_player.scores["CPU Hits"] == 1
+    assert zone.ball.top > zone.cpu_paddle.bottom
+    for _ in range(4):
+        zone.update()
+    assert zone.ai_player.scores["CPU Hits"] == 1
+
+
+def test_close_flyby_outside_horizontal_overlap_remains_a_miss():
+    zone = Game([IndividualPlayer()], width=400, height=500, timeout=-1).zones[0]
+    zone.ball.center = (
+        zone.ai_paddle.right + zone.ball.width / 2 + 0.1,
+        zone.ai_paddle.top,
+    )
+    zone.ball.speed = Vec2(0, 3)
+    zone.check_collisions()
+    assert zone.ai_player.scores["Player Hits"] == 0
+
+
+def test_wall_bounce_and_paddle_contact_are_both_processed():
+    zone = Game([IndividualPlayer()], width=400, height=500, timeout=-1).zones[0]
+    zone.ai_paddle.pos_x = zone.ai_paddle.width / 2
+    zone.ball.center = (zone.ball.width / 2 - 0.1, zone.ai_paddle.top - zone.ball.height / 2)
+    zone.ball.speed = Vec2(-1, 2)
+    zone.check_collisions()
+    assert zone.ai_player.scores["Player Hits"] == 1
+    assert zone.ball.speed.y < 0
+
+
 def test_paddles_use_distinct_render_colors_without_changing_game_state():
     game = Game([IndividualPlayer()], width=400, height=500, timeout=-1)
     zone = game.zones[0]

@@ -6,6 +6,7 @@ Game helper functions:
 - ball spin/skew on paddle hit
 - math helpers
 """
+import math
 import time
 
 import numpy as np
@@ -165,33 +166,13 @@ def skew_ball_direction(ball, paddle, is_cpu=False) -> None:
         paddle: Paddle object.
         is_cpu: If True, invert the skew (for the top paddle).
     """
-    displacement_x = ball.center_x - paddle.center_x
-    influence = displacement_x // (paddle.width / 2)
-    horizon = Vec2(1, 0)
-
-    # Only skew if angle with horizon is significant
-    if abs(ball.speed.angle_to(horizon)) > 15:
-        rotation = influence * 30
-        if is_cpu:
-            rotation *= -1
-    else:
-        rotation = 0
-    ball.speed.rotate_ip(rotation)
-
-    new_angle = abs(ball.speed.angle_to(horizon))
-
-    if new_angle == 0:
-        ball.speed.y = 0.2
-
-    # FIXME: Following implementation (partially working) increases ball speed
-    #  depending upon how far from centre it hit the paddle.
-    #  Key issue here is that there isn't a working method to reset the speed
-    #  once the ball angle re-adjusts after a fresh hit.
-    # speed_multiplier = 1.0
-    #if new_angle < 20:
-    #    difference = 20 - new_angle
-    #    speed_multiplier = (difference + 1) / 10.0
-    # ball.speed.scale_ip(speed_multiplier)
+    offset = max(-1.0, min(1.0, (ball.center_x - paddle.center_x) / (paddle.width / 2)))
+    magnitude = math.hypot(ball.speed.x, ball.speed.y)
+    angle = math.atan2(ball.speed.x, abs(ball.speed.y)) + math.radians(offset * 30)
+    # Keep the reflected ball moving away even for nearly horizontal approaches.
+    angle = max(-math.radians(89), min(math.radians(89), angle))
+    ball.speed.x = magnitude * math.sin(angle)
+    ball.speed.y = magnitude * math.cos(angle) * (1 if is_cpu else -1)
 
 
 def squash(value, factor) -> float:

@@ -107,8 +107,9 @@ repository's **Actions** tab, choose **Headless benchmark**, select **Run
 workflow**, and enter the run parameters. The evaluation seed must differ from
 the training seed modulo `2**32`. The workflow defaults to five generations,
 20 individuals, and 20 benchmark games per generation; adjust these values for
-the desired evidence and compute budget. Ordinary training validation still
-uses two fresh games per generation and remains separate from the benchmark.
+the desired evidence and compute budget. Ordinary training validation uses
+two fresh games per generation by default; `validation_games` changes that
+count independently of the fixed-suite `benchmark_games`.
 
 Download the `headless-benchmark-...` artifact from the completed workflow run:
 
@@ -133,8 +134,10 @@ suite and a single training seed do not establish generalization or
 training-run variability. The graphs describe performance against this CPU
 opponent only; they do not prove that training improved the AI.
 
-The workflow has finite hosted-runner limits (up to 300 minutes for training,
-55 minutes for evaluation, and 360 minutes for the job). Actual runtime
+The workflow has finite hosted-runner limits (up to 270 minutes for training,
+45 minutes for evaluation, and 330 minutes for the job). Setup and upload
+also consume the job budget, so these step limits do not guarantee that all
+stages will have their full allowance. Actual runtime
 depends strongly on generation count, population, timing settings and
 evaluation games. Increase the evaluation count for stronger evidence, but
 reduce the workload if it exceeds the limits. Training cannot resume from its
@@ -143,6 +146,18 @@ a failed, cancelled or timed-out run is not a completed benchmark and may have
 no artifact.
 The benchmark writes `complete.json` only after all evaluations and graphs are
 finished; do not treat partial results without it as a completed benchmark.
+
+After changing physics, compare against the earlier cloud settings first:
+200 individuals, 30 generations, training seed `456457`, 25-second
+generations, 2 fresh validation games and 2 benchmark games with seed `2678`,
+using FPS 144, speed 2.5 and 15 steps per frame. The old run took about
+57 minutes for training and 2 minutes 20 seconds for its fixed-suite
+evaluation, excluding setup and upload. Different code means this is an
+apples-to-apples configuration comparison, not a replay of identical
+trajectories. Review the result before attempting the proposed 100-generation,
+100-individual, 30-second run with 3 fresh validation games per generation;
+choose the separate benchmark count explicitly. Its actual runtime is unknown
+and it may exceed the budget; training cannot resume if interrupted.
 
 For a manual reproduction on a compatible machine, check out the recorded
 commit, reconstruct the Python environment using the recorded package versions

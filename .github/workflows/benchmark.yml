@@ -28,6 +28,11 @@ on:
         default: "20"
         required: true
         type: string
+      validation_games:
+        description: Fresh validation games per generation
+        default: "2"
+        required: true
+        type: string
       timeout:
         description: Training generation duration in simulated seconds
         default: "12"
@@ -55,7 +60,7 @@ permissions:
 jobs:
   benchmark:
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    timeout-minutes: 330
     env:
       PYTHONHASHSEED: "0"
       CUDA_VISIBLE_DEVICES: ""
@@ -64,6 +69,7 @@ jobs:
       TRAINING_SEED: ${{ inputs.training_seed }}
       BENCHMARK_SEED: ${{ inputs.benchmark_seed }}
       BENCHMARK_GAMES: ${{ inputs.benchmark_games }}
+      VALIDATION_GAMES: ${{ inputs.validation_games }}
       TRAINING_TIMEOUT: ${{ inputs.timeout }}
       SIM_FPS: ${{ inputs.fps }}
       SIM_SPEED: ${{ inputs.speed }}
@@ -81,7 +87,7 @@ jobs:
       - name: Validate inputs
         run: |
           python -c 'import math, os
-          for name, minimum in (("GENERATIONS", 1), ("POPULATION", 2), ("BENCHMARK_GAMES", 1), ("SIM_STEPS", 1)):
+          for name, minimum in (("GENERATIONS", 1), ("POPULATION", 2), ("BENCHMARK_GAMES", 1), ("VALIDATION_GAMES", 1), ("SIM_STEPS", 1)):
               value = int(os.environ[name])
               if value < minimum:
                   raise ValueError(f"{name} must be at least {minimum}")
@@ -92,17 +98,17 @@ jobs:
           if int(os.environ["TRAINING_SEED"]) % 2**32 == int(os.environ["BENCHMARK_SEED"]) % 2**32:
               raise ValueError("Training and benchmark seeds must differ modulo 2**32")'
       - name: Train population
-        timeout-minutes: 300
+        timeout-minutes: 270
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p benchmark-artifacts
-          command=(xvfb-run -a python -m src.train --population "$POPULATION" --generations "$GENERATIONS" --seed "$TRAINING_SEED" --timeout "$TRAINING_TIMEOUT" --fps "$SIM_FPS" --speed "$SIM_SPEED" --steps-per-frame "$SIM_STEPS" --torch-threads 1 --validation-games 2 --output-dir benchmark-artifacts/training)
+          command=(xvfb-run -a python -m src.train --population "$POPULATION" --generations "$GENERATIONS" --seed "$TRAINING_SEED" --timeout "$TRAINING_TIMEOUT" --fps "$SIM_FPS" --speed "$SIM_SPEED" --steps-per-frame "$SIM_STEPS" --torch-threads 1 --validation-games "$VALIDATION_GAMES" --output-dir benchmark-artifacts/training)
           printf '%q ' "${command[@]}" > benchmark-artifacts/commands.txt
           printf '\n' >> benchmark-artifacts/commands.txt
           "${command[@]}" 2>&1 | tee benchmark-artifacts/training.log
       - name: Evaluate checkpoints
-        timeout-minutes: 55
+        timeout-minutes: 45
         shell: bash
         run: |
           set -euo pipefail
