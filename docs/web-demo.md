@@ -33,6 +33,43 @@ explicitly. Activations are specified by the current architecture, not stored
 in the `.pt` file; changing them requires updating the exporter and browser
 implementation together.
 
+### Promote a selected training checkpoint
+
+After inspecting the run's results, explicitly select a
+`runs\<timestamp>\checkpoints\p0gen<N>.pt` file. Checkpoint numbering starts
+at zero. Do not select `elite_model.pt` merely because it is the latest:
+it is the latest generation's fitness winner, not a best-ever model.
+Validate the selected checkpoint to a **new temporary JSON path** first, then
+copy the exact checkpoint bytes to `assets\model.pt` and regenerate the JSON:
+
+```powershell
+$checkpoint = "runs\<timestamp>\checkpoints\p0gen<N>.pt"
+$selectedHash = (Get-FileHash -LiteralPath $checkpoint -Algorithm SHA256).Hash.ToLowerInvariant()
+python -m scripts.export_web_model --checkpoint $checkpoint --output "runs\selected-model-check.json"
+if ($LASTEXITCODE -ne 0) { throw "Checkpoint validation failed" }
+if ((Get-Content "runs\selected-model-check.json" -Raw | ConvertFrom-Json).checkpoint_sha256 -ne $selectedHash) {
+    throw "Checkpoint changed while validating"
+}
+Copy-Item -LiteralPath $checkpoint -Destination "assets\model.pt" -ErrorAction Stop
+if ((Get-FileHash -LiteralPath "assets\model.pt" -Algorithm SHA256).Hash.ToLowerInvariant() -ne $selectedHash) {
+    throw "Copied checkpoint differs from selection; do not publish"
+}
+python -m scripts.export_web_model --checkpoint "assets\model.pt" --output "assets\model.json"
+if ($LASTEXITCODE -ne 0) { throw "Model export failed; do not publish mismatched assets" }
+if ((Get-Content "assets\model.json" -Raw | ConvertFrom-Json).checkpoint_sha256 -ne $selectedHash) {
+    throw "JSON does not match the selected checkpoint; do not publish"
+}
+python -m pytest tests\test_web_model.py tests\test_web_demo.py
+if ($LASTEXITCODE -ne 0) { throw "Model tests failed; do not publish" }
+```
+
+The exporter prints the SHA-256; it must match both the selected checkpoint
+and the JSON's `checkpoint_sha256`. The tests verify the committed `.pt` and
+JSON weights agree; browser parity tests skip if no supported browser is
+available. Review and include both changed assets together. Once the changes
+are merged to `main`, the Pages workflow publishes `assets/model.json`; no
+automatic model selection or publishing occurs during training.
+
 JSON version 1 contains architecture, layer weights/biases/activations, and the
 source checkpoint's SHA-256 hash. Export is deterministic and does not round
 away float32 values. The browser loads `assets/model.json`, not the `.pt` file,

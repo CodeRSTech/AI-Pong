@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420" role="img" aria-labelledby="title description">
+<title id="title">Mean AI minus CPU score by generation</title>
+<desc id="description">Generation elite evaluated on the same 2 scenarios per generation.</desc>
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="sans-serif" fill="#222">
+<text x="450.0" y="28" text-anchor="middle" font-size="20">Mean AI minus CPU score by generation</text>
+<text x="450.0" y="50" text-anchor="middle" font-size="13">Fixed suite: 2 games per generation</text>
+<path d="M 105 70 V 350 H 870" fill="none" stroke="#333"/>
+<text x="95" y="75" text-anchor="end">10.50</text>
+<text x="95" y="355" text-anchor="end">-271.00</text>
+<text x="105" y="374" text-anchor="middle">0</text>
+<text x="870" y="392" text-anchor="middle">29</text>
+<text x="450.0" y="412" text-anchor="middle">Generation</text>
+<text transform="translate(22 210.0) rotate(-90)" text-anchor="middle">Mean AI minus CPU score</text>
+<polyline points="105.00,328.12 131.38,350.00 157.76,329.61 184.14,325.63 210.52,287.83 236.90,247.05 263.28,247.05 289.66,102.82 316.03,79.45 342.41,79.45 368.79,102.82 395.17,102.82 421.55,79.45 447.93,79.45 474.31,79.45 500.69,79.45 527.07,266.45 553.45,325.63 579.83,79.45 606.21,79.45 632.59,79.45 658.97,79.45 685.34,147.58 711.72,79.45 738.10,79.45 764.48,79.45 790.86,79.45 817.24,79.45 843.62,70.00 870.00,79.45" fill="none" stroke="#087f8c" stroke-width="2"/>
+<circle cx="105.00" cy="328.12" r="4" fill="#087f8c"/>
+<circle cx="131.38" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="157.76" cy="329.61" r="4" fill="#087f8c"/>
+<circle cx="184.14" cy="325.63" r="4" fill="#087f8c"/>
+<circle cx="210.52" cy="287.83" r="4" fill="#087f8c"/>
+<circle cx="236.90" cy="247.05" r="4" fill="#087f8c"/>
+<circle cx="263.28" cy="247.05" r="4" fill="#087f8c"/>
+<circle cx="289.66" cy="102.82" r="4" fill="#087f8c"/>
+<circle cx="316.03" cy="79.45" r="4" fill="#087f8c"/>
+<circle cx="342.41" cy="79.45" r="4" fill="#087f8c"/>
+<circle cx="368.79" cy="102.82" r="4" fill="#087f8c"/>
+<circle cx="395.17" cy="102.82" r="4" fill="#087f8c"/>
+<circle cx="421.55" cy="79.45" r="4" fill="#087f8c"/>
+<circle cx="447.93" cy="79.45" r="4" fill="#087f8c"/>
+<circle cx="474.31" cy="79.45" r="4" fill="#087f8c"/>
+<circle cx="500.69" cy="79.45" r="4" fill="#087f8c"/>
+<circle cx="527.07" cy="266.45" r="4" fill="#087f8c"/>
+<circle cx="553.45" cy="325.63" r="4" fill="#087f8c"/>
+<circle cx="579.83" cy="79.45" r="4" fill="#087f8c"/>
+<circle cx="606.21" cy="79.45" r="4" fill="#087f8c"/>
+<circle cx="632.59" cy="79.45" r="4" fill="#087f8c"/>
+<circle cx="658.97" cy="79.45" r="4" fill="#087f8c"/>
+<circle cx="685.34" cy="147.58" r="4" fill="#087f8c"/>
+<circle cx="711.72" cy="79.45" r="4" fill="#087f8c"/>
+<circle cx="738.10" cy="79.45" r="4" fill="#087f8c"/>
+<circle cx="764.48" cy="79.45" r="4" fill="#087f8c"/>
+<circle cx="790.86" cy="79.45" r="4" fill="#087f8c"/>
+<circle cx="817.24" cy="79.45" r="4" fill="#087f8c"/>
+<circle cx="843.62" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="870.00" cy="79.45" r="4" fill="#087f8c"/>
+</g></svg>

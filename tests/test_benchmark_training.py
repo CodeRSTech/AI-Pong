@@ -96,3 +96,75 @@ def test_existing_output_directory_is_not_overwritten(training_run, tmp_path):
     output.mkdir()
     with pytest.raises(FileExistsError):
         benchmark(training_run, output, seed=25, games=1)
+
+
+def make_rendered(training_run, generations):
+    settings_path = training_run / "settings.json"
+    settings = json.loads(settings_path.read_text(encoding="utf-8"))
+    settings["render"] = True
+    settings["generations"] = generations
+    settings_path.write_text(json.dumps(settings), encoding="utf-8")
+
+
+@pytest.mark.parametrize("generations", [None, 2, 5])
+def test_rendered_prefix_requires_opt_in_and_reports_completed_generations(training_run, tmp_path, generations):
+    make_rendered(training_run, generations)
+    with pytest.raises(ValueError, match="finite headless"):
+        validate_run(training_run)
+    output = tmp_path / "report"
+    benchmark(training_run, output, seed=25, games=1, rendered_prefix=True)
+    provenance = json.loads((output / "provenance.json").read_text(encoding="utf-8"))
+    assert provenance["source_mode"] == "rendered"
+    assert provenance["configured_generations"] == generations
+    assert provenance["validated_generations"] == 2
+    assert provenance["excluded_unvalidated_generations"] == 0
+    assert "unverified" in provenance["source_completion"]
+    assert "--rendered-prefix" in provenance["benchmark_argv"]
+    assert "Fully validated generations evaluated: 2" in (output / "summary.txt").read_text()
+
+
+def test_rendered_prefix_excludes_last_unvalidated_checkpoint(training_run, tmp_path):
+    make_rendered(training_run, None)
+    validation = training_run / "validation.csv"
+    validation.write_text("\n".join(validation.read_text().splitlines()[:2]) + "\n")
+    scenarios = training_run / "validation_scenarios.jsonl"
+    scenarios.write_text(scenarios.read_text().splitlines()[0] + "\n")
+    output = tmp_path / "report"
+    benchmark(training_run, output, seed=25, games=1, rendered_prefix=True)
+    assert len(read_results(output)[0]) == 1
+    assert "Unvalidated metrics generations excluded: 1" in (output / "summary.txt").read_text()
+
+
+def test_rendered_prefix_rejects_mismatched_or_empty_validation(training_run):
+    make_rendered(training_run, None)
+    scenarios = training_run / "validation_scenarios.jsonl"
+    lines = scenarios.read_text().splitlines()
+    item = json.loads(lines[0])
+    item["scenarios"][0]["player_score"] += 100
+    lines[0] = json.dumps(item)
+    scenarios.write_text("\n".join(lines) + "\n")
+    with pytest.raises(ValueError, match="does not match"):
+        validate_run(training_run, rendered_prefix=True)
+    validation = training_run / "validation.csv"
+    validation.write_text(validation.read_text().splitlines()[0] + "\n")
+    with pytest.raises(ValueError, match="no fully validated generations"):
+        validate_run(training_run, rendered_prefix=True)
+
+
+def test_rendered_prefix_fails_if_source_changes_during_evaluation(training_run, tmp_path, monkeypatch):
+    from src.ga.validation import EliteValidator
+
+    make_rendered(training_run, None)
+    original = EliteValidator.evaluate
+
+    def modify_source(self, elite, generation):
+        result = original(self, elite, generation)
+        path = training_run / "metrics.csv"
+        path.write_text(path.read_text() + "\n")
+        return result
+
+    monkeypatch.setattr(EliteValidator, "evaluate", modify_source)
+    output = tmp_path / "report"
+    with pytest.raises(RuntimeError, match="changed during evaluation"):
+        benchmark(training_run, output, seed=25, games=1, rendered_prefix=True)
+    assert not (output / "complete.json").exists()

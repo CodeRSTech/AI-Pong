@@ -182,6 +182,8 @@ evaluates each generation's elite on a fixed seeded suite and publishes graphs
 and underlying results as a downloadable artifact. See the
 [benchmark guide](docs/training.md#headless-learning-benchmark) for parameters,
 reproduction, and interpretation limits.
+The [benchmark findings](docs/benchmark-report.md) describe the first cloud
+run, short checkpoint diagnostics, and potential improvements.
 
 ## Configuration
 

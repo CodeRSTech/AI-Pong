@@ -76,6 +76,7 @@ nav:
         - 1.4.0: releases/1.4.0.md
   - Guides:
       - Training: training.md
+      - Benchmark findings: benchmark-report.md
       - Web demo: web-demo.md
   - Development:
       - Development: development/development.md

@@ -1,0 +1,79 @@
+{
+  "evaluation_commit": "be3eb8ed331688bf97963078ed8aa845cd1f25c9",
+  "evaluation_tracked_worktree_dirty": false,
+  "training_settings": {
+    "created_at": "2026-12-10T19:33:18.503626+00:00",
+    "seed": 456457,
+    "population_size": 200,
+    "generations": 30,
+    "render": false,
+    "timeout_seconds": 25.0,
+    "fps": 144.0,
+    "speed": 2.5,
+    "steps_per_frame": 15,
+    "output_directory": "benchmark-artifacts/training/20261210T193318.503353",
+    "elite_factor": 0.1,
+    "crossover_rate": 0.4,
+    "mutation_scale": 0.2,
+    "mutation_probability": 0.1,
+    "python_version": "3.12.16",
+    "numpy_version": "2.5.4",
+    "torch_version": "2.15.0+cpu",
+    "torch_device": "cpu",
+    "torch_threads": 1,
+    "sound_enabled": false,
+    "variables": {
+      "WIDTH": 476,
+      "HEIGHT": 500,
+      "FPS": 144,
+      "TIME_OUT": 12,
+      "SPEED": 2.5,
+      "STEPS_PER_FRAME": 15,
+      "PANEL_WIDTH": 640
+    },
+    "validation": {
+      "seed": 456457,
+      "games": 2,
+      "duration_range_seconds": [
+        6.0,
+        18.0
+      ],
+      "paddle_width_range_pixels": [
+        50,
+        120
+      ],
+      "win_rate_target": 0.95,
+      "shutout_rate_target": 0.9
+    }
+  },
+  "benchmark_seed": 2678,
+  "benchmark_games": 2,
+  "scenario_generation": 0,
+  "duration_range_seconds": [
+    6.0,
+    18.0
+  ],
+  "paddle_width_range_pixels": [
+    50,
+    120
+  ],
+  "python": "3.12.16 (main, Oct 26 2026, 02:50:49) [GCC 13.3.0]",
+  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "processor": "x86_64",
+  "torch_device": "cpu",
+  "torch_threads": 1,
+  "benchmark_argv": [
+    "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python",
+    "-m",
+    "scripts.benchmark_training",
+    "--run-dir",
+    "benchmark-artifacts/training/20261210T193318.503353",
+    "--output-dir",
+    "benchmark-artifacts/results",
+    "--seed",
+    "2678",
+    "--games",
+    "2"
+  ]
+}

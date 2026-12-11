@@ -461,7 +461,7 @@ def capture_trace(
                     "actions": batched_action.tolist(),
                     "post_state": post_state,
                     "events": {
-                        "wall_bounce": (
+                        "wall_bounce": bool(
                             (
                                 ball_before["x"] + ball_before["width"] / 2 > game.play_width
                                 or ball_before["x"] - ball_before["width"] / 2 < 0

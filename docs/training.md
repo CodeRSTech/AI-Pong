@@ -36,6 +36,51 @@ Arcade's event loop for the entire suite. All configured scenarios are played
 visibly in rendered runs, so the between-generation portion takes longer than
 headless validation.
 
+### Saving and assessing a rendered run
+
+Start a fresh **rendered** run with `python -m src.main`, for example:
+
+```powershell
+python -m src.main --population 200 --generations 30 --seed 456457 --timeout 25 --output-dir runs
+```
+
+The window displays gameplay and validation. When the configured generation
+limit is reached, it remains open with a completion status; close it before
+analyzing files. You can also close it earlier. The terminal prints the
+timestamped run directory. `--generations` may be omitted for an unbounded
+run, but closing during gameplay or validation leaves the current generation
+incomplete. Checkpoints and metrics are saved before validation; a checkpoint
+alone does not mean that generation's validation finished.
+
+After the window **and training process have stopped**, evaluate only the
+fully validated prefix with a different seed and a new output directory:
+
+```powershell
+python -m scripts.benchmark_training --run-dir "runs\<timestamp>" --output-dir "runs\rendered-report" --rendered-prefix --seed 10001 --games 20
+```
+
+`--rendered-prefix` is an explicit confirmation that the source run is no
+longer active; it does not stop or lock the training process. The helper
+checks for changes during evaluation, but cannot prove a process is stopped.
+It checks metrics, validation summaries, scenario counts and checkpoints;
+malformed or inconsistent data fail instead of being silently skipped.
+It reports the configured and fully validated generation counts and excludes
+at most one generation whose metrics were written before validation finished.
+A run with no fully validated generation cannot yet be assessed. A report's
+`complete.json` means **the evaluation finished**, not that training reached
+its configured limit; `provenance.json` records that source completion is
+unverified. `summary.txt`, the CSV and the graphs make the results easier to
+review and document. Raw inputs remain in the original run folder.
+
+Evaluation itself is headless and uses fixed simulation steps. The *training*
+run remains rendered: its gameplay steps use frame deltas and may differ with
+display timing or system load. Even identical settings and seeds do not make a
+rendered training run equivalent to a cloud headless run. For a manually
+selected generation, use `checkpoints\p0gen<N>.pt` rather than assuming
+`elite_model.pt` is the best model; see [homepage export](web-demo.md#export-a-new-checkpoint).
+The [benchmark findings](benchmark-report.md) show how to explain results and
+limitations without overstating them.
+
 ## Checkpoints
 
 Each training run creates a timestamped subdirectory under `runs/` (or the path specified with `--output-dir`). It contains `settings.json`, `metrics.csv`, `validation.csv`, `validation_scenarios.jsonl`, `elite_model.pt`, and top-player checkpoints under `checkpoints/`. Metrics and the generation checkpoints, including `elite_model.pt`, are saved after fitness ranking and before validation. The elite file is overwritten each generation with that generation's fitness winner; it is not the best-ever model and may not pass validation. Validation records are appended after the entire scenario suite finishes. See the [1.4.0 release notes](releases/1.4.0.md) for exact fields and timing.

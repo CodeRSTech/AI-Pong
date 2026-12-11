@@ -55,6 +55,13 @@ def test_capture_is_reproducible_and_preserves_process_rngs(tmp_path):
     }
 
 
+def test_long_trace_keeps_wall_events_as_python_booleans(tmp_path):
+    trace = capture_trace(_checkpoint(tmp_path / "fixed.pt"), seed=72601, steps=1000)
+    events = [decision["events"]["wall_bounce"] for decision in trace["decisions"]]
+    assert any(events)
+    assert all(type(event) is bool for event in events)
+
+
 def test_trace_records_live_activations_actions_and_game_step_states(tmp_path):
     trace = capture_trace(_checkpoint(tmp_path / "fixed.pt"), seed=9, steps=8)
 

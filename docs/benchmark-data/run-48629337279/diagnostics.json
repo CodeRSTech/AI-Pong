@@ -1,0 +1,263 @@
+{
+  "schema": "ai-pong-checkpoint-diagnostics-v1",
+  "description": "Short seeded traces, not full validation games. Miss positions are at the scoring border, after the ball has passed paddle height. The last recorded overlap at paddle height uses the ball position before collision checks and the paddle position after its action; a horizontal gap is descriptive, not a complete causal explanation.",
+  "environment": {
+    "python": "3.14.3",
+    "numpy": "2.5.4",
+    "torch": "2.14.1+cpu",
+    "device": "cpu",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "trace_settings": {
+    "court": {
+      "width": 476,
+      "height": 500,
+      "coordinate_origin": "top-left",
+      "positive_y_direction": "down"
+    },
+    "timing": {
+      "fps": 144.0,
+      "speed": 2.5,
+      "steps_per_frame": 15,
+      "timeout": -1,
+      "paddle_width": 80
+    }
+  },
+  "runs": [
+    {
+      "checkpoint": "p0gen0.pt",
+      "checkpoint_sha256": "d6fada16cab8fc211c329fcc25037ee03e0b4d0048e17e5ede7cc1e15e95077d",
+      "seed": 72601,
+      "steps": 1000,
+      "step_delta_seconds": 0.00018518518518518518,
+      "player_score": 1,
+      "cpu_score": 2,
+      "player_hits": 2,
+      "cpu_hits": 4,
+      "actions": {
+        "left": 111,
+        "right": 256,
+        "both": 633,
+        "neither": 0
+      },
+      "misses": [
+        {
+          "decision": 555,
+          "ball_x_at_border": 285.21754452410755,
+          "paddle_x_after_action": 346.0,
+          "paddle_width": 80.0,
+          "last_action": "right",
+          "last_paddle_height_crossing": {
+            "decision": 554,
+            "ball_x": 282.3213191453845,
+            "paddle_x_after_action": 343.5,
+            "horizontal_gap": 15.178680854615493,
+            "action": "right"
+          }
+        },
+        {
+          "decision": 768,
+          "ball_x_at_border": 258.4175225154841,
+          "paddle_x_after_action": 306.0,
+          "paddle_width": 80.0,
+          "last_action": "right",
+          "last_paddle_height_crossing": {
+            "decision": 767,
+            "ball_x": 255.58581026184947,
+            "paddle_x_after_action": 303.5,
+            "horizontal_gap": 1.914189738150526,
+            "action": "right"
+          }
+        }
+      ]
+    },
+    {
+      "checkpoint": "p0gen0.pt",
+      "checkpoint_sha256": "d6fada16cab8fc211c329fcc25037ee03e0b4d0048e17e5ede7cc1e15e95077d",
+      "seed": 72602,
+      "steps": 1000,
+      "step_delta_seconds": 0.00018518518518518518,
+      "player_score": 0,
+      "cpu_score": 2,
+      "player_hits": 2,
+      "cpu_hits": 4,
+      "actions": {
+        "left": 153,
+        "right": 205,
+        "both": 642,
+        "neither": 0
+      },
+      "misses": [
+        {
+          "decision": 789,
+          "ball_x_at_border": 254.75747303807603,
+          "paddle_x_after_action": 436.0,
+          "paddle_width": 80.0,
+          "last_action": "both",
+          "last_paddle_height_crossing": {
+            "decision": 788,
+            "ball_x": 258.2099113414229,
+            "paddle_x_after_action": 436.0,
+            "horizontal_gap": 131.79008865857708,
+            "action": "both"
+          }
+        },
+        {
+          "decision": 983,
+          "ball_x_at_border": 303.0936357023557,
+          "paddle_x_after_action": 403.5,
+          "paddle_width": 80.0,
+          "last_action": "right",
+          "last_paddle_height_crossing": {
+            "decision": 982,
+            "ball_x": 301.7034119295231,
+            "paddle_x_after_action": 401.0,
+            "horizontal_gap": 53.2965880704769,
+            "action": "right"
+          }
+        }
+      ]
+    },
+    {
+      "checkpoint": "p0gen0.pt",
+      "checkpoint_sha256": "d6fada16cab8fc211c329fcc25037ee03e0b4d0048e17e5ede7cc1e15e95077d",
+      "seed": 72603,
+      "steps": 1000,
+      "step_delta_seconds": 0.00018518518518518518,
+      "player_score": 1,
+      "cpu_score": 0,
+      "player_hits": 2,
+      "cpu_hits": 2,
+      "actions": {
+        "left": 113,
+        "right": 144,
+        "both": 739,
+        "neither": 4
+      },
+      "misses": []
+    },
+    {
+      "checkpoint": "p0gen28.pt",
+      "checkpoint_sha256": "e2298915ebed77310b2ca55fa55b660993ef9e443211677f95d41f82881a46f8",
+      "seed": 72601,
+      "steps": 1000,
+      "step_delta_seconds": 0.00018518518518518518,
+      "player_score": 2,
+      "cpu_score": 0,
+      "player_hits": 3,
+      "cpu_hits": 3,
+      "actions": {
+        "left": 249,
+        "right": 368,
+        "both": 0,
+        "neither": 383
+      },
+      "misses": []
+    },
+    {
+      "checkpoint": "p0gen28.pt",
+      "checkpoint_sha256": "e2298915ebed77310b2ca55fa55b660993ef9e443211677f95d41f82881a46f8",
+      "seed": 72602,
+      "steps": 1000,
+      "step_delta_seconds": 0.00018518518518518518,
+      "player_score": 0,
+      "cpu_score": 1,
+      "player_hits": 3,
+      "cpu_hits": 4,
+      "actions": {
+        "left": 185,
+        "right": 262,
+        "both": 15,
+        "neither": 538
+      },
+      "misses": [
+        {
+          "decision": 450,
+          "ball_x_at_border": 441.18914141880987,
+          "paddle_x_after_action": 388.0,
+          "paddle_width": 80.0,
+          "last_action": "right",
+          "last_paddle_height_crossing": {
+            "decision": 449,
+            "ball_x": 437.73670311546294,
+            "paddle_x_after_action": 385.5,
+            "horizontal_gap": 6.236703115462944,
+            "action": "right"
+          }
+        }
+      ]
+    },
+    {
+      "checkpoint": "p0gen28.pt",
+      "checkpoint_sha256": "e2298915ebed77310b2ca55fa55b660993ef9e443211677f95d41f82881a46f8",
+      "seed": 72603,
+      "steps": 1000,
+      "step_delta_seconds": 0.00018518518518518518,
+      "player_score": 2,
+      "cpu_score": 0,
+      "player_hits": 3,
+      "cpu_hits": 3,
+      "actions": {
+        "left": 286,
+        "right": 369,
+        "both": 25,
+        "neither": 320
+      },
+      "misses": []
+    },
+    {
+      "checkpoint": "p0gen29.pt",
+      "checkpoint_sha256": "ff9bb16f84b33dcf26d02dcb1cdc9a0715635d382b9a9f1867ab8074b9c13571",
+      "seed": 72601,
+      "steps": 1000,
+      "step_delta_seconds": 0.00018518518518518518,
+      "player_score": 1,
+      "cpu_score": 0,
+      "player_hits": 3,
+      "cpu_hits": 4,
+      "actions": {
+        "left": 290,
+        "right": 394,
+        "both": 0,
+        "neither": 316
+      },
+      "misses": []
+    },
+    {
+      "checkpoint": "p0gen29.pt",
+      "checkpoint_sha256": "ff9bb16f84b33dcf26d02dcb1cdc9a0715635d382b9a9f1867ab8074b9c13571",
+      "seed": 72602,
+      "steps": 1000,
+      "step_delta_seconds": 0.00018518518518518518,
+      "player_score": 0,
+      "cpu_score": 0,
+      "player_hits": 4,
+      "cpu_hits": 4,
+      "actions": {
+        "left": 208,
+        "right": 333,
+        "both": 0,
+        "neither": 459
+      },
+      "misses": []
+    },
+    {
+      "checkpoint": "p0gen29.pt",
+      "checkpoint_sha256": "ff9bb16f84b33dcf26d02dcb1cdc9a0715635d382b9a9f1867ab8074b9c13571",
+      "seed": 72603,
+      "steps": 1000,
+      "step_delta_seconds": 0.00018518518518518518,
+      "player_score": 1,
+      "cpu_score": 0,
+      "player_hits": 2,
+      "cpu_hits": 2,
+      "actions": {
+        "left": 381,
+        "right": 505,
+        "both": 0,
+        "neither": 114
+      },
+      "misses": []
+    }
+  ]
+}
