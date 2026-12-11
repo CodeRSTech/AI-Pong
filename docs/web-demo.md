@@ -90,9 +90,11 @@ and re-serves after misses. Pause/resume is available; reduced-motion visitors
 start paused. Hidden tabs and offscreen courts suspend without accumulating
 simulation time or discarding a manual pause.
 
-The browser uses 144 logical decisions per second for watchable playback,
-independent of display refresh rate. This is deliberately slower than the
-Python training runner's accelerated multi-step updates. No audio is played.
+The browser uses 144 normal-time ticks per second for watchable playback,
+independent of display refresh rate. Each tick can include extra decisions
+under the same shallow-angle fast-forward policy as Python; the ball velocity
+and observations are unchanged. This is deliberately slower than the Python
+training runner's multi-step updates. No audio is played.
 Missing or malformed JSON produces an explicit unavailable message and a
 console error, not fake model-controlled gameplay. Without JavaScript the court
 remains a static illustration.

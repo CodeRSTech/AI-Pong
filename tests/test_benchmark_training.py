@@ -7,6 +7,7 @@ import torch
 
 from scripts.benchmark_training import benchmark, main, validate_run
 from src.ga import GeneticAlgorithm
+from src.fast_forward import FAST_FORWARD_POLICY
 from src.ga.player import IndividualPlayer
 from src.training_cli import seed_everything
 
@@ -59,6 +60,8 @@ def test_fixed_suite_repeats_and_records_complete_results(training_run, tmp_path
     assert initial_states[0] == initial_states[1]
     provenance = json.loads((first / "provenance.json").read_text(encoding="utf-8"))
     assert provenance["training_settings"]["seed"] == 11
+    assert provenance["training_settings"]["fast_forward"] == FAST_FORWARD_POLICY
+    assert provenance["evaluation_fast_forward"] == FAST_FORWARD_POLICY
     assert (provenance["benchmark_seed"], provenance["benchmark_games"]) == (25, 3)
     assert len(provenance["evaluation_commit"]) == 40
     assert (first / "requirements-freeze.txt").read_text(encoding="utf-8")
@@ -69,6 +72,19 @@ def test_fixed_suite_repeats_and_records_complete_results(training_run, tmp_path
         root = ET.parse(first / name).getroot()
         assert root.tag.endswith("svg")
         assert len(root.findall(".//{http://www.w3.org/2000/svg}circle")) == 2
+
+
+def test_legacy_training_policy_warns_and_records_evaluation_policy(training_run, tmp_path):
+    settings_path = training_run / "settings.json"
+    settings = json.loads(settings_path.read_text(encoding="utf-8"))
+    del settings["fast_forward"]
+    settings_path.write_text(json.dumps(settings), encoding="utf-8")
+    output = tmp_path / "legacy"
+    with pytest.warns(UserWarning, match="policies differ"):
+        benchmark(training_run, output, seed=25, games=1)
+    provenance = json.loads((output / "provenance.json").read_text(encoding="utf-8"))
+    assert "fast_forward" not in provenance["training_settings"]
+    assert provenance["evaluation_fast_forward"] == FAST_FORWARD_POLICY
 
 
 def test_missing_checkpoint_and_incomplete_validation_are_rejected(training_run):

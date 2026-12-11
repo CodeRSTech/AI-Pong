@@ -78,6 +78,7 @@
       ai: {x: WIDTH / 2, y: HEIGHT - 5, width: 80, height: 10},
       cpu: {x: WIDTH / 2, y: 5, width: 80, height: 10},
       scores: {ai: 0, cpu: 0},
+      fastForwardCredit: 0,
     };
     serve(state, random);
     return state;
@@ -138,15 +139,33 @@
     return {left: entity.y / HEIGHT * 100, top: (1 - entity.x / WIDTH) * 100};
   }
 
+  function fastForwardMultiplier(vx, vy) {
+    if (!Number.isFinite(vx) || !Number.isFinite(vy) || (vx === 0 && vy === 0)) {
+      throw new Error("Ball velocity must be finite and nonzero for fast-forward.");
+    }
+    const angle = Math.atan2(Math.abs(vy), Math.abs(vx));
+    return 1 + 4 * Math.max(0, 1 - angle / (Math.PI / 6));
+  }
+
+  function budgetStep(state, model, random = Math.random) {
+    state.fastForwardCredit += 1;
+    for (let i = 0; i < 5; i++) {
+      const cost = 1 / fastForwardMultiplier(state.ball.vx, state.ball.vy);
+      if (state.fastForwardCredit + 1e-12 < cost) break;
+      state.fastForwardCredit = Math.max(0, state.fastForwardCredit - cost);
+      step(state, model, random);
+    }
+  }
+
   function advance(state, model, elapsed, remainder = 0, random = Math.random) {
     let accumulated = remainder + clamp(elapsed, 0, 0.1);
     while (accumulated >= STEP_SECONDS) {
-      step(state, model, random);
+      budgetStep(state, model, random);
       accumulated -= STEP_SECONDS;
     }
     return accumulated;
   }
 
   root.PongCore = {WIDTH, HEIGHT, STEP_SECONDS, validateModel, predict, observe,
-    createState, moveAI, step, displayPosition, advance};
+    createState, moveAI, step, budgetStep, fastForwardMultiplier, displayPosition, advance};
 })(globalThis);

@@ -14,9 +14,11 @@ Mutation settings are currently code constants rather than CLI options: offsprin
 
 ## Update rate, speed, and simulation steps
 
-`FPS` is the base update rate; `SPEED` multiplies the Arcade update rate and is also passed to play zones to affect paddle movement. `STEPS_PER_FRAME` (default 15) determines the number of simulation steps evaluated on each Arcade update. The approximate simulation workload is `FPS × SPEED × STEPS_PER_FRAME` steps per second. The per-step time increment is scaled so `TIME_OUT` remains elapsed seconds, not a number of simulation steps.
+`FPS` is the base update rate; `SPEED` multiplies the Arcade update rate and is also passed to play zones to affect paddle movement. `STEPS_PER_FRAME` (default 15) determines the number of normal-time ticks evaluated on each Arcade update. The approximate tick rate is `FPS × SPEED × STEPS_PER_FRAME` per normal-time second. The per-tick time increment is scaled so `TIME_OUT` remains a normal-time budget, not a number of physical steps.
 
-Headless runs report progress every tenth of each generation, including measured simulation steps per second. `--torch-threads` controls PyTorch's CPU intra-op parallelism and defaults to one thread for these small batched networks.
+Shallow trajectories receive independent extra physical steps, up to 5× near horizontal; see [simulation rules](architecture/simulation-rendering.md). Each zone has the same timeout budget but may get a different number of decisions and scoring opportunities. This changes fitness and prevents direct comparison with runs before fast-forward. `settings.json` records the policy; benchmark provenance records both the training and evaluation policies and warns when they differ. Existing checkpoints still load.
+
+Headless runs report progress every tenth of each generation, including measured normal-time ticks per second. Fast-forward may increase computation and wall-clock runtime even though it reduces the normal-time budget spent waiting for shallow rallies. `--torch-threads` controls PyTorch's CPU intra-op parallelism and defaults to one thread for these small batched networks.
 
 Rendered `src.main` training and `src.tester` playback use synthesized paddle-hit, wall-bounce, and scoring sounds by default. Use `--no-sound` to mute either rendered command. Headless training does not initialize or play sounds.
 
@@ -72,7 +74,7 @@ its configured limit; `provenance.json` records that source completion is
 unverified. `summary.txt`, the CSV and the graphs make the results easier to
 review and document. Raw inputs remain in the original run folder.
 
-Evaluation itself is headless and uses fixed simulation steps. The *training*
+Evaluation itself is headless and uses fixed normal-time ticks. The *training*
 run remains rendered: its gameplay steps use frame deltas and may differ with
 display timing or system load. Even identical settings and seeds do not make a
 rendered training run equivalent to a cloud headless run. For a manually

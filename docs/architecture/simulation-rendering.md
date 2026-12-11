@@ -4,10 +4,21 @@ Arcade is a Python library for building and displaying 2D games. Here it
 provides the rendered window, event loop, and drawing API; it is not the
 neural-network or genetic-algorithm library.
 
-`Game` owns one `PlayZone` per individual. At each simulation step it gathers
-all players' observations into a NumPy batch, uses PyTorch to predict their
-actions together, then applies the actions and advances every zone.
-`TIME_OUT` ends an epoch after the configured elapsed duration.
+`Game` owns one `PlayZone` per individual. A normal-time tick advances every
+zone at least once. Shallow ball trajectories receive independent extra
+physical steps: each such step gathers fresh observations, predicts actions,
+and advances the paddles, ball, collisions and scoring normally. Active zones
+are batched for inference. `TIME_OUT` ends an epoch after its configured
+normal-time budget, not after a fixed number of physical steps per player.
+
+The version 1 fast-forward policy measures the angle from horizontal. At 30°
+or steeper the multiplier is 1×; it increases linearly to 5× at 0°. Each
+physical step consumes the reciprocal of its current multiplier from that
+zone's fractional normal-time credit, with at most five physical steps per
+tick. The angle is recalculated after every physical step, including collisions
+and serves. Credit is reset at every epoch or validation scenario. The ball's
+velocity and the network's observations are not multiplied. An almost
+horizontal trajectory can still take a long time even at the 5× limit.
 
 The rendered window draws one representative play zone and its neural
 network visualization; the remaining population continues to be simulated

@@ -14,6 +14,7 @@ import torch
 from src.components.geometry import Vec2
 from src.components.playzone import PlayZone
 from src.ga.player import IndividualPlayer
+from src.game import Game
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -226,6 +227,43 @@ def test_browser_inference_and_physics_match_python(browser, web_site):
         for entity in ("ball", "ai", "cpu", "scores"):
             for name, value in scenario["after"][entity].items():
                 assert actual["state"][entity][name] == pytest.approx(value, abs=1e-10)
+
+
+def test_browser_fast_forward_matches_python_through_collisions(browser, web_site):
+    player = IndividualPlayer()
+    player.neural_net.load_state_dict(torch.load(ROOT / "assets/model.pt", map_location="cpu", weights_only=True))
+    game = Game([player], timeout=-1)
+    zone = game.zones[0]
+    zone.ball.center = (469, 487)
+    zone.ball.speed = Vec2(5, 0.1)
+    initial = snapshot(zone)
+    initial["fastForwardCredit"] = 0
+
+    def fixed_serve(ball):
+        ball.pos_x, ball.pos_y = 238, 250
+        ball.speed = Vec2(1.1, 3.9)
+
+    zone.respawn_ball = fixed_serve
+    expected = []
+    for _ in range(30):
+        game.step(1 / 144)
+        expected.append((snapshot(zone), game._time_credit[0]))
+    script = """
+      const model = PongCore.validateModel(await (await fetch("./assets/model.json")).json());
+      const state = INITIAL;
+      const values = [];
+      for (let i = 0; i < 30; i++) {
+        PongCore.budgetStep(state, model, () => 0.5);
+        values.push(structuredClone(state));
+      }
+      return values;
+    """.replace("INITIAL", json.dumps(initial))
+    actual = run_browser(browser, web_site, script)
+    for (state, credit), browser_state in zip(expected, actual):
+        assert browser_state["fastForwardCredit"] == pytest.approx(credit, abs=1e-10)
+        for entity in ("ball", "ai", "cpu", "scores"):
+            for name, value in state[entity].items():
+                assert browser_state[entity][name] == pytest.approx(value, abs=1e-9)
 
 
 @pytest.mark.parametrize("reduced", [False, True])

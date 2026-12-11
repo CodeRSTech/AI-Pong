@@ -9,10 +9,12 @@ import math
 import platform
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 import torch
 
+from src.fast_forward import FAST_FORWARD_POLICY
 from src.ga.validation import EliteValidator
 from src.tester import load_player
 
@@ -127,6 +129,12 @@ def benchmark(run_dir: Path, output_dir: Path, *, seed: int, games: int, rendere
     if games < 1:
         raise ValueError("Benchmark games must be at least 1.")
     settings, checkpoints = validate_run(run_dir, rendered_prefix=rendered_prefix)
+    if settings.get("fast_forward") != FAST_FORWARD_POLICY:
+        warnings.warn(
+            "Training and evaluation fast-forward policies differ; results are not directly comparable.",
+            UserWarning,
+            stacklevel=2,
+        )
     source_files = [run_dir / name for name in (
         "settings.json", "metrics.csv", "validation.csv", "validation_scenarios.jsonl",
     )] + checkpoints
@@ -156,6 +164,7 @@ def benchmark(run_dir: Path, output_dir: Path, *, seed: int, games: int, rendere
         "evaluation_commit": revision,
         "evaluation_tracked_worktree_dirty": bool(dirty),
         "training_settings": settings,
+        "evaluation_fast_forward": FAST_FORWARD_POLICY,
         "source_mode": "rendered" if rendered_prefix else "headless",
         "configured_generations": settings["generations"],
         "validated_generations": len(checkpoints),

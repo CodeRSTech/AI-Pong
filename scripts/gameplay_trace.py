@@ -388,7 +388,7 @@ def capture_trace(
     validation: dict | str = "unknown",
     step_delta: float | None = None,
 ) -> dict:
-    """Capture real Game.step transitions from one explicitly selected checkpoint."""
+    """Capture individual physical transitions from one selected checkpoint."""
     if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed <= 2**32 - 1:
         raise ValueError("Scenario seed must be an integer between 0 and 2**32 - 1.")
     if not isinstance(steps, int) or isinstance(steps, bool) or not 1 <= steps <= MAX_TRACE_STEPS:
@@ -448,7 +448,7 @@ def capture_trace(
                     raise ValueError(f"Nonfinite inference data at decision {index}.")
                 ball_before = pre_state["ball"]
                 score_before = dict(player.scores)
-                game.step(delta)
+                game.step_physical(delta)
                 post_state = _state(zone, player.scores)
                 ball_after = post_state["ball"]
                 records.append({
@@ -508,6 +508,7 @@ def capture_trace(
                 "positive_y_direction": "down",
             },
             "timing": {
+                "step_kind": "physical_decision_without_fast_forward_scheduling",
                 "fps": fps,
                 "speed": speed,
                 "steps_per_frame": steps_per_frame,

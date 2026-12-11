@@ -18,6 +18,7 @@ import torch
 
 from src.ga.player import IndividualPlayer
 from src.ga.validation import EliteValidator
+from src.fast_forward import FAST_FORWARD_POLICY
 from src.utils import logger
 from src.utils.functions import two_point_crossover
 from src.variables import VARIABLES
@@ -108,6 +109,7 @@ class GeneticAlgorithm:
             "fps": self.fps,
             "speed": self.speed,
             "steps_per_frame": self.steps_per_frame,
+            "fast_forward": FAST_FORWARD_POLICY,
             "output_directory": str(self.run_dir),
             "elite_factor": self.elite_factor,
             "crossover_rate": self.crossover_rate,
@@ -184,7 +186,7 @@ class GeneticAlgorithm:
                 simulated_seconds = min(steps * step_delta, self.timeout)
                 rate = steps / elapsed if elapsed else 0
                 logger.info(
-                    "Generation {} simulation: {:.0%} ({:.3f}/{:.3f}s, {:.0f} steps/s)",
+                    "Generation {} simulation: {:.0%} ({:.3f}/{:.3f}s, {:.0f} ticks/s)",
                     self.generation,
                     min(steps / total, 1.0),
                     simulated_seconds,

@@ -37,6 +37,12 @@ observed right-side tendency are fixed. Old trace results and old training
 scores were produced under the former rules and cannot be reproduced exactly
 using the new physics. No new training has yet established a performance gain.
 
+These historical runs also predate shallow-trajectory fast-forward. Current
+training and evaluation may execute more physical decisions and scoring
+opportunities within the same timeout budget, so their scores are not directly
+comparable to these results. Evaluating an old checkpoint now uses the new
+policy; the benchmark provenance and warning distinguish it from training.
+
 Selection retains three copies of each elite and chooses other survivors
 probabilistically before restricting the mating pool. That can reduce variety,
 but the saved artifacts do not record sufficient population-wide genetic

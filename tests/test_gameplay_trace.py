@@ -47,6 +47,7 @@ def test_capture_is_reproducible_and_preserves_process_rngs(tmp_path):
     _assert_rng_snapshot_equal(before, _rng_snapshot())
     assert first == second
     assert first["metadata"]["scenario_seed"] == 42
+    assert first["metadata"]["timing"]["step_kind"] == "physical_decision_without_fast_forward_scheduling"
     assert first["metadata"]["checkpoint"]["sha256"]
     assert first["metadata"]["provenance"] == {
         "run_id": "unknown",

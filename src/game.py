@@ -515,6 +515,7 @@ class Game:
                 )
             )
         self._batch_inputs = np.empty((self.num_zones, 7), dtype=np.float32)
+        self._time_credit = [0.0] * self.num_zones
         self.training_scores = {
             "Player": players[0].scores.get("Player", 0),
             "CPU": players[0].scores.get("CPU", 0),
@@ -529,22 +530,46 @@ class Game:
         ):
             self._sound_effects.play(event)
 
-    def step(self, step_delta: float) -> None:
-        """
-        Advance every zone by one simulation step. Independent of any window.
-        """
+    def _physical_steps(self, indices) -> None:
+        """Advance selected zones once, in stable zone order."""
+        self._ensure_brain()
+        for row, index in enumerate(indices):
+            self.zones[index].ai_player.look_into(self.zones[index], self._batch_inputs[row])
+        selected = None if len(indices) == self.num_zones else indices
+        outputs = self.batched_brain.predict_batch(self._batch_inputs[:len(indices)], selected)
+        for row, index in enumerate(indices):
+            zone = self.zones[index]
+            zone.ai_player.apply_move(zone, bool(outputs[row][0]), bool(outputs[row][1]))
+            zone.update()
+
+    def step_physical(self, step_delta: float) -> None:
+        """Advance all zones by exactly one physical decision, without scheduling."""
         if not math.isfinite(step_delta) or step_delta <= 0:
             raise ValueError("step_delta must be a finite positive value.")
-        self._ensure_brain()
         self.time_running += step_delta
+        self._physical_steps(list(range(self.num_zones)))
 
-        for index, zone in enumerate(self.zones):
-            zone.ai_player.look_into(zone, self._batch_inputs[index])
-        outputs = self.batched_brain.predict_batch(self._batch_inputs)
+    def step(self, step_delta: float) -> None:
+        """Advance one normal-time tick, scheduling each zone independently."""
+        from src.fast_forward import multiplier
 
-        for i, zone in enumerate(self.zones):
-            zone.ai_player.apply_move(zone, bool(outputs[i][0]), bool(outputs[i][1]))
-            zone.update()
+        if not math.isfinite(step_delta) or step_delta <= 0:
+            raise ValueError("step_delta must be a finite positive value.")
+        self.time_running += step_delta
+        credits = self._time_credit
+        for index in range(self.num_zones):
+            credits[index] += 1.0
+        for _ in range(5):
+            active = []
+            for index, zone in enumerate(self.zones):
+                velocity = zone.ball.speed
+                cost = 1.0 / multiplier(velocity.x, velocity.y)
+                if credits[index] + 1e-12 >= cost:
+                    credits[index] = max(0.0, credits[index] - cost)
+                    active.append(index)
+            if not active:
+                break
+            self._physical_steps(active)
 
     def run_steps(self, count: int, step_delta: float) -> None:
         """

@@ -34,7 +34,8 @@ generation, or validation provenance is unavailable, it is recorded as
 `unknown`; the checkpoint hash and capture settings are still recorded. The
 trace step delta defaults to the rendered game's configured timing and can be
 overridden with `--step-delta`. Capture is bounded to 1-1000 decisions, uses
-`Game.step`, and restores Python, NumPy, and PyTorch RNG state after
+`Game.step_physical` (one decision per trace record, without fast-forward
+scheduling), and restores Python, NumPy, and PyTorch RNG state after
 recording.
 
 ```powershell

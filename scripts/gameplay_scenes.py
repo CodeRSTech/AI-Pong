@@ -333,7 +333,7 @@ class ActionsExecutionScene(Scene):
         terminal_header(
             self,
             "Action -> paddle movement -> next state",
-            f"Actual Game.step replay | decision {index:04d} onward | visual pauses do not add physics steps",
+            f"Physical-step replay | decision {index:04d} onward | visual pauses do not add physics steps",
             "MODULE 03 / 03",
         )
         court_center = np.array([-3.35, -0.2, 0])

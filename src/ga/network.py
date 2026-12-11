@@ -151,15 +151,19 @@ class BatchedPopulationBrain:
             else:
                 self.acts.append(lambda x: x)
 
-    def predict_batch(self, input_array: np.ndarray) -> np.ndarray:
+    def predict_batch(self, input_array: np.ndarray, indices=None) -> np.ndarray:
         """
         Takes (Pop, Inputs), returns boolean (Pop, Outputs).
         """
         # Shape becomes (Pop, 1, In)
         x = torch.as_tensor(input_array, dtype=torch.float32, device=self.device).unsqueeze(1)
 
+        selection = None if indices is None else torch.as_tensor(indices, dtype=torch.long, device=self.device)
         with torch.no_grad():
             for w, b, act in zip(self.W, self.B, self.acts):
+                if selection is not None:
+                    w = w.index_select(0, selection)
+                    b = b.index_select(0, selection)
                 # Batch Matrix Multiply: (Pop, 1, In) @ (Pop, In, Out) -> (Pop, 1, Out)
                 z = torch.bmm(x, w.transpose(1, 2)) + b.unsqueeze(1)
                 x = act(z)
