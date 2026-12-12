@@ -14,7 +14,7 @@ from src.training_cli import run_training, seed_everything
 
 
 def test_headless_cli_accepts_training_and_timing_options():
-    args = train.create_parser().parse_args([
+    args = train.create_arg_parser().parse_args([
         "--population", "40",
         "--generations", "12",
         "--seed", "19",
@@ -34,10 +34,10 @@ def test_headless_cli_accepts_training_and_timing_options():
 
 def test_rendered_runner_is_the_main_default():
     assert main.create_arg_parser().parse_args([]).generations is None
-    assert train.create_parser().parse_args([]).generations is None
+    assert train.create_arg_parser().parse_args([]).generations is None
     assert main.create_arg_parser().parse_args([]).sound_enabled
     assert not main.create_arg_parser().parse_args(["--no-sound"]).sound_enabled
-    assert not hasattr(train.create_parser().parse_args([]), "sound_enabled")
+    assert not hasattr(train.create_arg_parser().parse_args([]), "sound_enabled")
 
 
 def test_validation_defaults_to_two_games_and_accepts_larger_suites():
