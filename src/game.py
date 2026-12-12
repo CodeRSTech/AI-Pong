@@ -39,9 +39,9 @@ class _PongWindow(arcade.Window):
     Arcade window that can either run a standalone epoch or host a training lifecycle.
     """
 
-    network_node_radius = 16
-    network_panel_margin_x = 140
-    network_panel_margin_y = 80
+    network_node_radius = 11
+    network_panel_margin_x = 105
+    network_panel_margin_y = 60
     network_fallback_architecture = [7, 10, 8, 2]
     network_input_labels = OBSERVATION_LABELS
     network_output_labels = ACTION_LABELS
@@ -238,7 +238,7 @@ class _PongWindow(arcade.Window):
 
         if "nn_title" not in self._text_cache:
             self._text_cache["nn_title"] = arcade.Text(
-                "Elite Neural Network Architecture", title_x, title_y,
+                "Elite Player Brain", title_x, title_y,
                 TEXT_PRIMARY, 16, bold=True
             )
             self._text_cache["legend_1"] = arcade.Text(
@@ -250,7 +250,7 @@ class _PongWindow(arcade.Window):
             self._text_cache["nn_title"].y = title_y
 
         self._text_cache["nn_title"].draw()
-        self._text_cache["legend_1"].draw()
+        # self._text_cache["legend_1"].draw()
 
         architecture = self.game.get_display_architecture()
         if not architecture:
@@ -328,7 +328,7 @@ class _PongWindow(arcade.Window):
 
             positive_color = WEIGHT_POSITIVE
             negative_color = WEIGHT_NEGATIVE
-            min_weight_thickness, max_weight_thickness = 0.5, 4.0
+            min_weight_thickness, max_weight_thickness = 0.5, 2.0
 
             for layer_i, linear_weights in enumerate(weights):
                 source_nodes = layers_positions[layer_i]

@@ -11,13 +11,13 @@ from src.utils.functions import squash
 
 
 OBSERVATION_LABELS = (
-    "Ball dist x",
-    "Ball dist y",
-    "Paddle pos x",
-    "Ball pos x",
-    "Ball pos y",
-    "Ball speed x",
-    "Ball speed y",
+    "Ball Dx",
+    "Ball Dy",
+    "Paddle x",
+    "Ball Px",
+    "Ball Py",
+    "Ball Vx",
+    "Ball Vy",
 )
 ACTION_LABELS = ("Left", "Right")
 
