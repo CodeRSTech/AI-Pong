@@ -33,10 +33,10 @@ def test_headless_cli_accepts_training_and_timing_options():
 
 
 def test_rendered_runner_is_the_main_default():
-    assert main.create_parser().parse_args([]).generations is None
+    assert main.create_arg_parser().parse_args([]).generations is None
     assert train.create_parser().parse_args([]).generations is None
-    assert main.create_parser().parse_args([]).sound_enabled
-    assert not main.create_parser().parse_args(["--no-sound"]).sound_enabled
+    assert main.create_arg_parser().parse_args([]).sound_enabled
+    assert not main.create_arg_parser().parse_args(["--no-sound"]).sound_enabled
     assert not hasattr(train.create_parser().parse_args([]), "sound_enabled")
 
 
@@ -44,8 +44,8 @@ def test_validation_defaults_to_two_games_and_accepts_larger_suites():
     from src.ga.validation import EliteValidator
 
     for module in (main, train):
-        assert module.create_parser().parse_args([]).validation_games == 2
-        assert module.create_parser().parse_args(["--validation-games", "20"]).validation_games == 20
+        assert module.create_arg_parser().parse_args([]).validation_games == 2
+        assert module.create_arg_parser().parse_args(["--validation-games", "20"]).validation_games == 20
     assert EliteValidator(seed=23).games == 2
     assert GeneticAlgorithm([IndividualPlayer(), IndividualPlayer()]).validator.games == 2
 
@@ -88,7 +88,7 @@ def test_training_only_enables_sound_for_unmuted_rendered_runs(
     monkeypatch.setattr("src.training_cli.torch.set_num_threads", lambda threads: None)
     monkeypatch.setattr("src.training_cli.IndividualPlayer", object)
     monkeypatch.setattr("src.training_cli.GeneticAlgorithm", FakeGA)
-    args = main.create_parser().parse_args(
+    args = main.create_arg_parser().parse_args(
         ["--population", "2"] + ([] if sound_option else ["--no-sound"])
     )
 
