@@ -197,13 +197,6 @@ class PlayZone:
         ball.pos_x = randint(10, self.WIDTH - 10)
         ball.pos_y = randint(self.HEIGHT // 2 - 100, self.HEIGHT // 2 + 100)
 
-        # --- NEW: Randomize paddle positions so it AI Paddle can't safely camp ---
-        # FIXME: This was recently enabled,
-        #  try commenting out 3 lines below incase code struggles with convergence
-        #half_pad = self.ai_paddle.width / 2
-        #self.ai_paddle.pos_x = randint(int(half_pad), int(self.WIDTH - half_pad))
-        #self.cpu_paddle.pos_x = randint(int(half_pad), int(self.WIDTH - half_pad))
-
         # Re-seed speed with a safe angle (avoid near-horizontal)
         # Ensure the ball heads generally towards a paddle (pick vertical sign randomly)
         vy_sign = choice([-1.0, 1.0])

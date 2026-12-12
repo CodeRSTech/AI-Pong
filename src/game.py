@@ -272,12 +272,20 @@ class _PongWindow(arcade.Window):
             usable_w = self.game.panel_width - (2 * margin_x)
             usable_h = self.height - (2 * margin_y)
             layer_gap = usable_w / max(1, len(architecture) - 1)
+            max_nodes = max(architecture)
+            node_step = usable_h / (max_nodes - 1) if max_nodes > 1 else 0
+            center_y = margin_y + usable_h / 2
 
             self._nn_layers_positions = []
             for idx, nodes in enumerate(architecture):
                 x = panel_left + margin_x + idx * layer_gap
-                step = usable_h / (nodes - 1) if nodes > 1 else 0
-                ys = [margin_y + j * step for j in range(nodes)] if nodes > 1 else [margin_y + usable_h / 2]
+                if nodes > 1:
+                    ys = [
+                        center_y + (j - (nodes - 1) / 2) * node_step
+                        for j in range(nodes)
+                    ]
+                else:
+                    ys = [center_y]
                 self._nn_layers_positions.append([(x, y) for y in ys])
 
             # Rebuild static label Text objects for inputs/outputs (one-time per rebuild)
