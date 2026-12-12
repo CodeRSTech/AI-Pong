@@ -176,7 +176,7 @@ class IndividualPlayer:
         # ===========================================
         gap_weight = 17
         score_ratio_multiplier = (score_ratio+1) ** 2
-        victory_bonus_multiplier = 1.25 if (player_score > 1 and cpu_score == 0) else 1.0
+        victory_bonus_multiplier = (1.0 + (player_score / 100.0)) if (player_score > 1 and cpu_score == 0) else 1.0
         move_bonus_multiplier = 2 ** (2 * moves_ratio)
         move_bonus_squash_factor = 1000
         hits_weight = 2
