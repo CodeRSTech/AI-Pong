@@ -123,7 +123,7 @@ jobs:
           "${command[@]}" 2>&1 | tee benchmark-artifacts/benchmark.log
       - name: Upload benchmark artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: headless-benchmark-${{ github.run_id }}-${{ github.run_attempt }}
           path: benchmark-artifacts/
