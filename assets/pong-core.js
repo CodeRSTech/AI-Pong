@@ -5,7 +5,7 @@
   const HEIGHT = 500;
   const SPEED = 2.5;
   const STEP_SECONDS = 1 / 144;
-  const architecture = [7, 8, 6, 2];
+  const architecture = [7, 10, 8, 2];
   const activations = ["tanh", "relu", "sigmoid"];
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 

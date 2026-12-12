@@ -35,13 +35,50 @@ steering, with up to 30° at either edge; browser physics matches. See
 address confirmed physics defects, not proof that all near misses or the
 observed right-side tendency are fixed. Old trace results and old training
 scores were produced under the former rules and cannot be reproduced exactly
-using the new physics. No new training has yet established a performance gain.
+using the new physics. Those historical runs did not establish a performance
+gain.
 
 These historical runs also predate shallow-trajectory fast-forward. Current
 training and evaluation may execute more physical decisions and scoring
 opportunities within the same timeout budget, so their scores are not directly
 comparable to these results. Evaluating an old checkpoint now uses the new
 policy; the benchmark provenance and warning distinguish it from training.
+
+## Recent post-fix headless run
+
+The [headless benchmark run](https://github.com/CodeRSTech/AI-Pong/actions/runs/48854389193)
+was completed after the confirmed collision-contact separation and continuous
+signed-steering fixes, with shallow-trajectory fast-forward enabled. It trained
+100 networks for 40 generations with training seed `45545`, then evaluated
+each generation's fitness winner in one fixed benchmark game using seed
+`15456`. The run completed and validated all 40 generations.
+The downloaded source artifact is `headless-benchmark-48854389193-1`.
+
+This run is a **post-fix baseline**, not a measurement of the newer
+`7 → 10 → 8 → 2` architecture: its checkpoint artifacts were produced before
+that topology change. It is useful for documenting the corrected simulation
+and benchmark workflow, but it must not be presented as evidence that the
+larger network is better.
+
+| Run | Population | Generations | Benchmark games | Wins / losses / ties | Final generation score | Final mean difference |
+|---|---:|---:|---:|---:|---:|---:|
+| Headless run `48854389193` | 100 | 40 | 40 total, one per generation | 23 / 16 / 1 | 13–8 | +5 |
+
+The generation-0 winner lost its benchmark game 28–207. The generation-39
+winner won 13–8; this is the last generation's result, not proof that it is
+the best generalizing model. Because each row evaluates a different
+generation winner and the suite uses one game per generation, these results
+do not establish reliability or isolate the effect of the architecture.
+
+The [benchmark CSV](benchmark-data/run-48854389193/benchmark.csv),
+[individual outcomes](benchmark-data/run-48854389193/scenarios.jsonl),
+[run provenance](benchmark-data/run-48854389193/provenance.json),
+[training metrics](benchmark-data/run-48854389193/training-metrics.csv),
+[training validation](benchmark-data/run-48854389193/training-validation.csv),
+and [commands](benchmark-data/run-48854389193/commands.txt) preserve the
+evidence. The generated [win-rate](benchmark-data/run-48854389193/win-rate.svg)
+and [score-difference](benchmark-data/run-48854389193/score-difference.svg)
+plots show the per-generation outcomes.
 
 Selection retains three copies of each elite and chooses other survivors
 probabilistically before restricting the mating pool. That can reduce variety,

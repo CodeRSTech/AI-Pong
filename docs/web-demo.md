@@ -27,7 +27,7 @@ python -m scripts.export_web_model --checkpoint src/elite_model.pt --output asse
 ```
 
 The exporter loads on CPU using PyTorch's `weights_only=True`. It accepts only
-the current state dict's six finite float32 tensors with the 7 -> 8 -> 6 -> 2
+the current state dict's six finite float32 tensors with the 7 -> 10 -> 8 -> 2
 shapes. Full pickled models, other architectures, and invalid weights fail
 explicitly. Activations are specified by the current architecture, not stored
 in the `.pt` file; changing them requires updating the exporter and browser

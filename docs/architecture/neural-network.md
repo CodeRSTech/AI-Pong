@@ -1,7 +1,7 @@
 # Neural network
 
-Each `IndividualPlayer` uses a fully connected **7 → 8 → 6 → 2** network:
-seven input values, hidden layers of eight and six neurons, and two action
+Each `IndividualPlayer` uses a fully connected **7 → 10 → 8 → 2** network:
+seven input values, hidden layers of ten and eight neurons, and two action
 outputs. The inputs are normalized ball-to-paddle distances, paddle and ball
 positions, and the ball's normalized horizontal and vertical velocity. The
 hidden layers use `tanh` and ReLU; the output layer uses sigmoid. Outputs

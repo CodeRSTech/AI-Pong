@@ -13,7 +13,7 @@ from src.utils.functions import crossover_neuron_masks, two_point_crossover
 def test_crossover_keeps_architecture():
     child = two_point_crossover(IndividualPlayer(), IndividualPlayer())
     shapes = [tuple(layer[0].weight.shape) for layer in child.neural_net.layers]
-    assert shapes == [(8, 7), (6, 8), (2, 6)]
+    assert shapes == [(10, 7), (8, 10), (2, 8)]
 
 
 def test_crossover_inherits_nonempty_neuron_range_and_outgoing_weights():
@@ -26,7 +26,7 @@ def test_crossover_inherits_nonempty_neuron_range_and_outgoing_weights():
             layer[0].weight.fill_(2)
             layer[0].bias.fill_(2)
 
-    child = two_point_crossover(parent_1, parent_2).neural_net
+    child = two_point_crossover(parent_1, parent_2, cut_points=(3, 20)).neural_net
     selected_masks = []
     for child_layer in child.layers:
         selected = child_layer[0].bias == 2
@@ -44,13 +44,13 @@ def test_crossover_neuron_masks_follow_layer_output_order():
     masks = crossover_neuron_masks(player.neural_net, (3, 12))
 
     assert masks == [
-        [False, False, False, True, True, True, True, True],
-        [True, True, True, True, False, False],
+        [False, False, False, True, True, True, True, True, True, True],
+        [True, True, False, False, False, False, False, False],
         [False, False],
     ]
 
 
-@pytest.mark.parametrize("cut_points", [(0, 0), (12, 3), (-1, 3), (3, 17), (True, 3)])
+@pytest.mark.parametrize("cut_points", [(0, 0), (12, 3), (-1, 3), (3, 21), (True, 3)])
 def test_crossover_neuron_masks_reject_invalid_boundaries(cut_points):
     with pytest.raises(ValueError, match="cut_points"):
         crossover_neuron_masks(IndividualPlayer().neural_net, cut_points)

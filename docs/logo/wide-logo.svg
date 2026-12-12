@@ -28,7 +28,7 @@
     </filter>
   </defs>
 
-  <!-- Background Synapse Network (7 -> 8 -> 6 -> 2 Architecture) -->
+  <!-- Background Synapse Network (7 -> 10 -> 8 -> 2 Architecture) -->
   <g opacity="0.32" stroke="url(#phosphorSynapse)" stroke-width="1.2">
     <!-- Left Layer Synapses -->
     <line x1="50" y1="45" x2="110" y2="35" />

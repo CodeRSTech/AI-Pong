@@ -66,7 +66,7 @@ def test_long_trace_keeps_wall_events_as_python_booleans(tmp_path):
 def test_trace_records_live_activations_actions_and_game_step_states(tmp_path):
     trace = capture_trace(_checkpoint(tmp_path / "fixed.pt"), seed=9, steps=8)
 
-    assert trace["model"]["layer_sizes"] == [7, 8, 6, 2]
+    assert trace["model"]["layer_sizes"] == [7, 10, 8, 2]
     assert len(trace["model"]["parameters"]) == 3
     for index, decision in enumerate(trace["decisions"]):
         assert decision["index"] == index

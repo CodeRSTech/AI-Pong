@@ -12,7 +12,7 @@ AI-Pong uses a genetic algorithm to evolve neural networks that play Pong. Each 
 
 ## How it works
 
-Each candidate AI is a fully connected **7 → 8 → 6 → 2** neural network:
+Each candidate AI is a fully connected **7 → 10 → 8 → 2** neural network:
 seven normalized game observations enter two hidden layers, and the two
 outputs choose whether to move the paddle left or right. The network uses
 PyTorch; NumPy provides observation and batch-input arrays. Arcade supplies

@@ -25,8 +25,8 @@ The following code-level TODOs were moved here for filing as focused GitHub issu
 
 The current network has two independent Left and Right outputs; both or
 neither mean no movement. A possible future design uses three mutually
-exclusive Left/Stay/Right outputs, changing **7 → 8 → 6 → 2** to
-**7 → 8 → 6 → 3**. This is a proposal, not an implemented change. Before
+exclusive Left/Stay/Right outputs, changing **7 → 10 → 8 → 2** to
+**7 → 10 → 8 → 3**. This is a proposal, not an implemented change. Before
 choosing a decoding rule or implementing it, assess the tradeoffs and get
 approval. In particular:
 

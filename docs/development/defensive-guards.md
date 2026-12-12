@@ -64,7 +64,7 @@ never silently misrepresent the live architecture.
 ## Guard exported and captured artifacts
 
 `scripts/export_web_model.py` only accepts a checkpoint whose state dict is
-*exactly* the current 7 → 8 → 6 → 2 parameter set, with every tensor finite
+*exactly* the current 7 → 10 → 8 → 2 parameter set, with every tensor finite
 float32 of the expected shape; anything else raises `ValueError` describing
 what was expected. `scripts/gameplay_scenes.py` similarly validates its
 required environment variables (trace path, decision index) before rendering

@@ -42,7 +42,7 @@ class _PongWindow(arcade.Window):
     network_node_radius = 16
     network_panel_margin_x = 140
     network_panel_margin_y = 80
-    network_fallback_architecture = [7, 8, 6, 2]
+    network_fallback_architecture = [7, 10, 8, 2]
     network_input_labels = OBSERVATION_LABELS
     network_output_labels = ACTION_LABELS
 

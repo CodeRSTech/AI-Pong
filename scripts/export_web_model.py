@@ -8,7 +8,7 @@ from pathlib import Path
 import torch
 
 
-LAYER_SPECS = ((7, 8, "tanh"), (8, 6, "relu"), (6, 2, "sigmoid"))
+LAYER_SPECS = ((7, 10, "tanh"), (10, 8, "relu"), (8, 2, "sigmoid"))
 
 
 def export_model(checkpoint: Path, output: Path) -> dict:
@@ -19,7 +19,7 @@ def export_model(checkpoint: Path, output: Path) -> dict:
         for parameter in ("weight", "bias")
     }
     if not isinstance(state, dict) or set(state) != expected:
-        raise ValueError("Checkpoint must contain exactly the current 7 -> 8 -> 6 -> 2 state dict.")
+        raise ValueError("Checkpoint must contain exactly the current 7 -> 10 -> 8 -> 2 state dict.")
 
     layers = []
     for index, (inputs, outputs, activation) in enumerate(LAYER_SPECS):
@@ -39,7 +39,7 @@ def export_model(checkpoint: Path, output: Path) -> dict:
 
     model = {
         "version": 1,
-        "architecture": [7, 8, 6, 2],
+        "architecture": [7, 10, 8, 2],
         "checkpoint_sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
         "layers": layers,
     }

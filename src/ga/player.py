@@ -43,9 +43,9 @@ class IndividualPlayer:
 
     def create_neural_net(self):
         self.neural_net = NeuralNet()
-        self.neural_net.add_layer(7, 8, activation='tanh')  # coarse intercept features
-        self.neural_net.add_layer(8, 6, activation='relu')  # fine adjustment / gating
-        self.neural_net.add_layer(6, 2, activation='binary')  # Left / Right decisions
+        self.neural_net.add_layer(7, 10, activation='tanh')  # coarse intercept features
+        self.neural_net.add_layer(10, 8, activation='relu')  # fine adjustment / gating
+        self.neural_net.add_layer(8, 2, activation='binary')  # Left / Right decisions
 
     @staticmethod
     def look(zone) -> np.ndarray:
