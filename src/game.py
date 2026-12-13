@@ -31,7 +31,7 @@ from src.components.playzone import PlayZone
 from src.ga.network import BatchedPopulationBrain
 from src.ga.player import ACTION_LABELS, OBSERVATION_LABELS
 from src.utils import logger
-from src.variables import VARIABLES
+from src.variables import VARIABLES, validate_paddle_width
 
 
 class _PongWindow(arcade.Window):
@@ -420,7 +420,7 @@ class Game:
     def __init__(self, players, width=VARIABLES['WIDTH'], height=VARIABLES['HEIGHT'],
                  fps=VARIABLES['FPS'], timeout=VARIABLES['TIME_OUT'],
                  speed=VARIABLES['SPEED'], steps_per_frame=VARIABLES['STEPS_PER_FRAME'],
-                 paddle_width=80, validation_status=None, sound_enabled=False,
+                 paddle_width=None, validation_status=None, sound_enabled=False,
                  generation=0, training_phase="Gameplay"):
 
         if not players:
@@ -444,7 +444,7 @@ class Game:
         self.fps = fps
         self.speed = speed
         self.steps_per_frame = steps_per_frame
-        self.paddle_width = paddle_width
+        self.paddle_width = VARIABLES["PADDLE_WIDTH"] if paddle_width is None else paddle_width
         self.timeout = timeout
         self.validation_status = validation_status
         self.sound_enabled = sound_enabled
@@ -467,7 +467,7 @@ class Game:
         self.training_scores = {}
         self.training_update_callback = None
         self.training_close_callback = None
-        self.configure_epoch(players, timeout=timeout, paddle_width=paddle_width)
+        self.configure_epoch(players, timeout=timeout, paddle_width=self.paddle_width)
 
     def configure_epoch(
         self,
@@ -486,10 +486,12 @@ class Game:
         next_timeout = self.timeout if timeout is None else timeout
         if not math.isfinite(next_timeout) or (next_timeout <= 0 and next_timeout != -1):
             raise ValueError("timeout must be positive, or -1 for an unbounded game.")
+        next_paddle_width = self.paddle_width if paddle_width is None else paddle_width
+        validate_paddle_width(next_paddle_width, self.play_width)
 
         self.players = players
         self.timeout = next_timeout
-        self.paddle_width = self.paddle_width if paddle_width is None else paddle_width
+        self.paddle_width = next_paddle_width
         self.num_zones = len(players)
         self.batched_brain = None
         self.time_running = 0.0

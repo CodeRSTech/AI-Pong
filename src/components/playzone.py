@@ -10,6 +10,7 @@ from typing import Callable
 
 from src.utils.functions import skew_ball_direction, create_paddle, create_ball
 from src.components.colors import CPU_ACCENT, PLAYER_ACCENT
+from src.variables import VARIABLES, validate_paddle_width
 
 
 class PlayZone:
@@ -30,7 +31,7 @@ class PlayZone:
         speed,
         ai_player,
         best_ai_fitness=0,
-        paddle_width=80,
+        paddle_width=None,
         sound_event_callback: Callable[[str], None] | None = None,
     ):
         """
@@ -41,6 +42,8 @@ class PlayZone:
             ai_player (IndividualPlayer): AI player object.
             best_ai_fitness (int): Best fitness of the AI player (for display/tuning).
         """
+        paddle_width = VARIABLES["PADDLE_WIDTH"] if paddle_width is None else paddle_width
+        validate_paddle_width(paddle_width, width)
         self.time_running = 0
         self.WIDTH = width
         self.HEIGHT = height

@@ -1,3 +1,4 @@
+import json
 import random
 from types import SimpleNamespace
 
@@ -5,12 +6,13 @@ import numpy as np
 import pytest
 import torch
 
-from src import main, train
+from src import main, tester, train
 from src.ga import GeneticAlgorithm
 from src.ga.player import IndividualPlayer
 from src.game import Game
 from src.tester import find_latest_checkpoint, load_player
 from src.training_cli import run_training, seed_everything
+from src.variables import VARIABLES
 
 
 def test_headless_cli_accepts_training_and_timing_options():
@@ -146,12 +148,14 @@ def test_headless_epoch_uses_configured_time_step(monkeypatch):
     ga.epoch()
 
     assert captured["settings"]["steps_per_frame"] == steps
+    assert captured["settings"]["paddle_width"] == ga.validator.paddle_width == VARIABLES["PADDLE_WIDTH"]
     assert captured["step_delta"] == pytest.approx(1 / (fps * speed * steps))
     assert captured["settings"]["validation_status"] is None
     assert captured["settings"]["sound_enabled"] is False
 
 
-def test_validator_generates_fresh_scenarios_in_configured_ranges(monkeypatch):
+@pytest.mark.parametrize("paddle_width", [80, 110])
+def test_validator_generates_fresh_scenarios_in_configured_ranges(monkeypatch, paddle_width):
     from src.ga.validation import EliteValidator
 
     applied_scenarios = []
@@ -190,7 +194,7 @@ def test_validator_generates_fresh_scenarios_in_configured_ranges(monkeypatch):
             self.player.scores["CPU"] = int(scenario_index >= self.shutout_count)
 
     monkeypatch.setattr("src.game.Game", FakeGame)
-    validator = EliteValidator(seed=23, games=20)
+    validator = EliteValidator(seed=23, games=20, paddle_width=paddle_width)
     scenarios = validator.scenarios_for(0)
     elite = IndividualPlayer()
 
@@ -205,13 +209,22 @@ def test_validator_generates_fresh_scenarios_in_configured_ranges(monkeypatch):
     assert len(scenarios) == 20
     assert {scenario.ball_vertical_direction for scenario in scenarios} == {-1, 1}
     assert all(6 <= scenario.duration <= 18 for scenario in scenarios)
-    assert all(50 <= scenario.paddle_width <= 120 for scenario in scenarios)
+    assert all(scenario.paddle_width == paddle_width for scenario in scenarios)
+    assert all(10 <= scenario.ball_x <= 466 and 150 <= scenario.ball_y <= 350 for scenario in scenarios)
+    assert all(paddle_width / 2 <= scenario.ai_paddle_x <= 476 - paddle_width / 2 for scenario in scenarios)
+    assert all(paddle_width / 2 <= scenario.cpu_paddle_x <= 476 - paddle_width / 2 for scenario in scenarios)
+    assert scenarios == validator.scenarios_for(0)
+    assert len({scenario.duration for scenario in scenarios}) > 1
+    assert len({scenario.ball_x for scenario in scenarios}) > 1
+    assert len({scenario.ai_paddle_x for scenario in scenarios}) > 1
+    assert len({scenario.cpu_paddle_x for scenario in scenarios}) > 1
     assert scenarios != validator.scenarios_for(1)
     assert result["win_rate"] == 1
     assert result["shutout_rate"] == 1
     assert result["reached"]
     assert len(applied_scenarios) == 20
-    assert all(6 <= applied[0] <= 18 and 50 <= applied[1] <= 120 for applied in applied_scenarios)
+    assert all(6 <= applied[0] <= 18 and applied[1] == paddle_width for applied in applied_scenarios)
+    assert all(scenario["paddle_width"] == paddle_width for scenario in result["scenarios"])
     assert random.getstate() == python_state
     assert all(np.array_equal(actual, expected) if isinstance(actual, np.ndarray) else actual == expected
                for actual, expected in zip(np.random.get_state(), numpy_state))
@@ -254,9 +267,11 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
             self.started = 0
             self.drawn_phases = []
             self.simulation_steps = []
+            self.paddle_widths = []
             self.configure_epoch(
                 players,
                 timeout=kwargs["timeout"],
+                paddle_width=kwargs["paddle_width"],
                 phase=kwargs["training_phase"],
                 generation=kwargs["generation"],
             )
@@ -272,6 +287,7 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
             self.generation = generation if generation is not None else self.generation
             self.validation_scenario = validation_scenario
             self.validation_count = validation_count
+            self.paddle_widths.append((phase, paddle_width))
             self.zones = [FakeZone()]
             self.time_running = 0
             self._finished = False
@@ -303,6 +319,7 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
             assert ga._rendered_phase == "complete"
 
     monkeypatch.setattr("src.game.Game", FakeGame)
+    monkeypatch.setitem(VARIABLES, "PADDLE_WIDTH", 110)
     ga = GeneticAlgorithm(
         [IndividualPlayer(), IndividualPlayer()],
         output_dir=tmp_path,
@@ -314,7 +331,7 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
         ValidationScenario(
             seed=index + 1,
             duration=1,
-            paddle_width=80,
+            paddle_width=ga.paddle_width,
             ball_x=100,
             ball_y=200,
             ball_vertical_direction=1,
@@ -329,6 +346,10 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
     game = FakeGame.instance
     assert game.started == 1
     assert game.configure_calls == 42  # each generation and all 20 scenarios share the window
+    assert all(width == 110 for _, width in game.paddle_widths)
+    settings = json.loads((ga.run_dir / "settings.json").read_text(encoding="utf-8"))
+    assert settings["variables"]["PADDLE_WIDTH"] == 110
+    assert settings["validation"]["paddle_width_range_pixels"] == [110, 110]
     assert any(phase == "Elite validation" for phase, _, _ in game.drawn_phases)
     assert {count for _, _, count in game.drawn_phases if count} == {20}
     assert [scenario for _, scenario, count in game.drawn_phases if count] == list(range(1, 21)) * 2
@@ -391,6 +412,7 @@ def test_rendered_and_headless_validation_share_scenario_metrics():
         fps=60,
         speed=1,
         steps_per_frame=1,
+        paddle_width=110,
     )
     elite = IndividualPlayer()
     headless_result = validator.evaluate(elite, 3)
@@ -402,11 +424,62 @@ def test_rendered_and_headless_validation_share_scenario_metrics():
         steps_per_frame=1,
     )
     rendered_run = validator.start(elite, 3, game=rendered_game)
+    assert rendered_game.zones[0].ai_paddle.width == 110
+    assert rendered_game.zones[0].cpu_paddle.width == 110
     step_delta = 1 / 60
     while not rendered_run.is_complete:
         rendered_run.advance(1, step_delta)
 
     assert rendered_run.result == headless_result
+
+
+def test_shared_width_applies_to_game_tester_and_validator(monkeypatch):
+    from src.ga.validation import EliteValidator
+
+    monkeypatch.setitem(VARIABLES, "PADDLE_WIDTH", 110)
+    player = IndividualPlayer()
+    game = Game([player])
+    assert game.paddle_width == 110
+    assert game.zones[0].ai_paddle.width == game.zones[0].cpu_paddle.width == 110
+    assert EliteValidator(seed=1).scenarios_for(0)[0].paddle_width == 110
+    ga = GeneticAlgorithm([IndividualPlayer(), IndividualPlayer()], render=False)
+    assert ga.paddle_width == ga.validator.paddle_width == 110
+
+    captured = []
+
+    def fake_start(self):
+        captured.append(self.paddle_width)
+
+    monkeypatch.setattr(tester, "load_player", lambda *args: player)
+    monkeypatch.setattr(Game, "start", fake_start)
+    assert tester.main(["--no-sound"]) == 0
+    assert captured == [110]
+
+
+def test_headless_run_records_and_validates_training_width(tmp_path, monkeypatch):
+    monkeypatch.setitem(VARIABLES, "PADDLE_WIDTH", 110)
+    ga = GeneticAlgorithm(
+        [IndividualPlayer(), IndividualPlayer()], output_dir=tmp_path, render=False,
+        seed=11, timeout=1, fps=1, speed=1, steps_per_frame=1, validation_games=2,
+    )
+    ga.start(1)
+    settings = json.loads((ga.run_dir / "settings.json").read_text(encoding="utf-8"))
+    result = json.loads((ga.run_dir / "validation_scenarios.jsonl").read_text(encoding="utf-8"))
+    assert settings["variables"]["PADDLE_WIDTH"] == 110
+    assert settings["validation"]["paddle_width_range_pixels"] == [110, 110]
+    assert [scenario["paddle_width"] for scenario in result["scenarios"]] == [110, 110]
+
+
+@pytest.mark.parametrize("paddle_width", [0, -1, 477, float("nan"), float("inf"), True, "80"])
+def test_invalid_paddle_widths_are_rejected(paddle_width):
+    from src.ga.validation import EliteValidator
+
+    with pytest.raises(ValueError, match="Paddle width"):
+        EliteValidator(seed=1, paddle_width=paddle_width)
+    game = Game([IndividualPlayer()])
+    with pytest.raises(ValueError, match="Paddle width"):
+        game.configure_epoch(game.players, paddle_width=paddle_width)
+    assert game.paddle_width == 80
 
 
 def test_validation_success_latches_and_does_not_stop_training(tmp_path, monkeypatch):

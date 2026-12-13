@@ -9,13 +9,14 @@ import torch
 
 from src.ga.player import IndividualPlayer
 from src.utils import logger
+from src.variables import VARIABLES, validate_paddle_width
 
 
 @dataclass(frozen=True)
 class ValidationScenario:
     seed: int
     duration: float
-    paddle_width: int
+    paddle_width: float
     ball_x: float
     ball_y: float
     ball_vertical_direction: int
@@ -32,28 +33,30 @@ class EliteValidator:
         seed: int,
         games: int = 2,
         duration_range: tuple[float, float] = (6.0, 18.0),
-        paddle_width_range: tuple[int, int] = (50, 120),
+        paddle_width: float | None = None,
         win_rate_target: float = 0.95,
         shutout_rate_target: float = 0.90,
         fps: float = 144,
         speed: float = 2.5,
         steps_per_frame: int = 15,
-        width: int = 476,
-        height: int = 500,
+        width: int | None = None,
+        height: int | None = None,
     ):
+        width = VARIABLES["WIDTH"] if width is None else width
+        height = VARIABLES["HEIGHT"] if height is None else height
         if games < 1:
             raise ValueError("Validation requires at least one game.")
         if not 0 < win_rate_target <= 1 or not 0 < shutout_rate_target <= 1:
             raise ValueError("Validation rate targets must be in (0, 1].")
         if duration_range[0] <= 0 or duration_range[1] < duration_range[0]:
             raise ValueError("Validation durations must be positive and ordered.")
-        if paddle_width_range[0] <= 0 or paddle_width_range[1] < paddle_width_range[0]:
-            raise ValueError("Validation paddle widths must be positive and ordered.")
+        paddle_width = VARIABLES["PADDLE_WIDTH"] if paddle_width is None else paddle_width
+        validate_paddle_width(paddle_width, width)
 
         self.seed = seed
         self.games = games
         self.duration_range = duration_range
-        self.paddle_width_range = paddle_width_range
+        self.paddle_width = paddle_width
         self.win_rate_target = win_rate_target
         self.shutout_rate_target = shutout_rate_target
         self.fps = fps
@@ -66,13 +69,12 @@ class EliteValidator:
         rng = random.Random(self.seed + generation * 1_000_003)
         scenarios = []
         for index in range(self.games):
-            paddle_width = rng.randint(*self.paddle_width_range)
-            half_paddle = paddle_width / 2
+            half_paddle = self.paddle_width / 2
             scenarios.append(
                 ValidationScenario(
                     seed=self.seed + generation * self.games + index + 1,
                     duration=rng.uniform(*self.duration_range),
-                    paddle_width=paddle_width,
+                    paddle_width=self.paddle_width,
                     ball_x=rng.uniform(10, self.width - 10),
                     ball_y=rng.uniform(self.height / 2 - 100, self.height / 2 + 100),
                     ball_vertical_direction=rng.choice((-1, 1)),

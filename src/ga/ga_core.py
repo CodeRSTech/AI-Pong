@@ -74,12 +74,14 @@ class GeneticAlgorithm:
         self.fps = fps
         self.speed = speed
         self.steps_per_frame = steps_per_frame
+        self.paddle_width = VARIABLES["PADDLE_WIDTH"]
         self.validator = EliteValidator(
             seed=seed if seed is not None else random.randrange(2**32),
             games=validation_games,
             fps=fps,
             speed=speed,
             steps_per_frame=steps_per_frame,
+            paddle_width=self.paddle_width,
         )
         self.validation_reached = False
         self.validation_status = None
@@ -121,12 +123,12 @@ class GeneticAlgorithm:
             "torch_device": "cuda" if torch.cuda.is_available() else "cpu",
             "torch_threads": torch.get_num_threads(),
             "sound_enabled": self.sound_enabled,
-            "variables": VARIABLES,
+            "variables": {**VARIABLES, "PADDLE_WIDTH": self.paddle_width},
             "validation": {
                 "seed": self.validator.seed,
                 "games": self.validator.games,
                 "duration_range_seconds": self.validator.duration_range,
-                "paddle_width_range_pixels": self.validator.paddle_width_range,
+                "paddle_width_range_pixels": [self.paddle_width, self.paddle_width],
                 "win_rate_target": self.validator.win_rate_target,
                 "shutout_rate_target": self.validator.shutout_rate_target,
             },
@@ -174,6 +176,7 @@ class GeneticAlgorithm:
             fps=self.fps,
             speed=self.speed,
             steps_per_frame=self.steps_per_frame,
+            paddle_width=self.paddle_width,
             validation_status=self.validation_status,
             sound_enabled=self.sound_enabled,
         )
@@ -216,6 +219,7 @@ class GeneticAlgorithm:
                 fps=self.fps,
                 speed=self.speed,
                 steps_per_frame=self.steps_per_frame,
+                paddle_width=self.paddle_width,
                 validation_status=self.validation_status,
                 sound_enabled=self.sound_enabled,
                 generation=generation,
@@ -228,6 +232,7 @@ class GeneticAlgorithm:
             self._rendered_game.configure_epoch(
                 self.population,
                 timeout=self.timeout,
+                paddle_width=self.paddle_width,
                 phase="Generation gameplay",
                 generation=generation,
             )

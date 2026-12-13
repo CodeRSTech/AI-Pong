@@ -43,6 +43,7 @@ def test_fixed_suite_repeats_and_records_complete_results(training_run, tmp_path
     for row, entry in zip(rows, results):
         games = entry["scenarios"]
         assert len(games) == int(row["games"]) == 3
+        assert all(game["paddle_width"] == 80 for game in games)
         assert sum(int(row[key]) for key in ("wins", "losses", "ties")) == 3
         assert int(row["wins"]) == sum(game["player_score"] > game["cpu_score"] for game in games)
         assert int(row["shutouts"]) == sum(game["cpu_score"] == 0 for game in games)
@@ -63,6 +64,7 @@ def test_fixed_suite_repeats_and_records_complete_results(training_run, tmp_path
     assert provenance["training_settings"]["fast_forward"] == FAST_FORWARD_POLICY
     assert provenance["evaluation_fast_forward"] == FAST_FORWARD_POLICY
     assert (provenance["benchmark_seed"], provenance["benchmark_games"]) == (25, 3)
+    assert provenance["paddle_width_range_pixels"] == [80, 80]
     assert len(provenance["evaluation_commit"]) == 40
     assert (first / "requirements-freeze.txt").read_text(encoding="utf-8")
     assert json.loads((first / "complete.json").read_text(encoding="utf-8")) == {
@@ -85,6 +87,35 @@ def test_legacy_training_policy_warns_and_records_evaluation_policy(training_run
     provenance = json.loads((output / "provenance.json").read_text(encoding="utf-8"))
     assert "fast_forward" not in provenance["training_settings"]
     assert provenance["evaluation_fast_forward"] == FAST_FORWARD_POLICY
+
+
+@pytest.mark.parametrize(("recorded_width", "expected"), [(110, 110), ("legacy", 80)])
+def test_benchmark_uses_training_width_or_legacy_default(training_run, tmp_path, recorded_width, expected):
+    settings_path = training_run / "settings.json"
+    settings = json.loads(settings_path.read_text(encoding="utf-8"))
+    if recorded_width == "legacy":
+        del settings["variables"]["PADDLE_WIDTH"]
+    else:
+        settings["variables"]["PADDLE_WIDTH"] = recorded_width
+    settings_path.write_text(json.dumps(settings), encoding="utf-8")
+    output = tmp_path / "width"
+    benchmark(training_run, output, seed=25, games=2)
+    _, entries = read_results(output)
+    assert all(game["paddle_width"] == expected for entry in entries for game in entry["scenarios"])
+    provenance = json.loads((output / "provenance.json").read_text(encoding="utf-8"))
+    assert provenance["paddle_width_range_pixels"] == [expected, expected]
+
+
+@pytest.mark.parametrize("recorded_width", [None, 0, 477, "80"])
+def test_benchmark_rejects_invalid_recorded_paddle_width(training_run, tmp_path, recorded_width):
+    settings_path = training_run / "settings.json"
+    settings = json.loads(settings_path.read_text(encoding="utf-8"))
+    settings["variables"]["PADDLE_WIDTH"] = recorded_width
+    settings_path.write_text(json.dumps(settings), encoding="utf-8")
+    output = tmp_path / "invalid-width"
+    with pytest.raises(ValueError, match="Paddle width"):
+        benchmark(training_run, output, seed=25, games=1)
+    assert not output.exists()
 
 
 def test_missing_checkpoint_and_incomplete_validation_are_rejected(training_run):

@@ -17,6 +17,7 @@ import torch
 from src.fast_forward import FAST_FORWARD_POLICY
 from src.ga.validation import EliteValidator
 from src.tester import load_player
+from src.variables import validate_paddle_width
 
 
 FIELDS = (
@@ -142,10 +143,13 @@ def benchmark(run_dir: Path, output_dir: Path, *, seed: int, games: int, rendere
     if settings.get("seed") is None or seed % (2**32) == settings["seed"] % (2**32):
         raise ValueError("Benchmark seed must differ from the training seed modulo 2**32.")
     torch.set_num_threads(settings["torch_threads"])
+    paddle_width = settings["variables"].get("PADDLE_WIDTH", 80)
+    validate_paddle_width(paddle_width, settings["variables"]["WIDTH"])
     validator = EliteValidator(
         seed=seed, games=games, fps=settings["fps"], speed=settings["speed"],
         steps_per_frame=settings["steps_per_frame"],
         width=settings["variables"]["WIDTH"], height=settings["variables"]["HEIGHT"],
+        paddle_width=paddle_width,
     )
     output_dir.mkdir(parents=True, exist_ok=False)
     git_root = Path(__file__).resolve().parents[1]
@@ -176,7 +180,7 @@ def benchmark(run_dir: Path, output_dir: Path, *, seed: int, games: int, rendere
         "benchmark_games": games,
         "scenario_generation": 0,
         "duration_range_seconds": validator.duration_range,
-        "paddle_width_range_pixels": validator.paddle_width_range,
+        "paddle_width_range_pixels": [validator.paddle_width, validator.paddle_width],
         "python": sys.version,
         "platform": platform.platform(),
         "machine": platform.machine(),
