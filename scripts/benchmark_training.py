@@ -150,6 +150,7 @@ def benchmark(run_dir: Path, output_dir: Path, *, seed: int, games: int, rendere
         steps_per_frame=settings["steps_per_frame"],
         width=settings["variables"]["WIDTH"], height=settings["variables"]["HEIGHT"],
         paddle_width=paddle_width,
+        target_unsaveable_rate=settings.get("spawn", {}).get("target_unsaveable_rate", 0.01),
     )
     output_dir.mkdir(parents=True, exist_ok=False)
     git_root = Path(__file__).resolve().parents[1]

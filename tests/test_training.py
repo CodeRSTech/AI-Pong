@@ -52,6 +52,15 @@ def test_validation_defaults_to_two_games_and_accepts_larger_suites():
     assert GeneticAlgorithm([IndividualPlayer(), IndividualPlayer()]).validator.games == 2
 
 
+def test_spawn_target_cli_and_validation_reject_invalid_values():
+    args = train.create_arg_parser().parse_args(["--target-unsaveable-rate", "0.02", "--no-verbose-logs"])
+    assert args.target_unsaveable_rate == 0.02
+    assert not args.verbose_logging
+    for value in ("-0.01", "1.01", "nan"):
+        with pytest.raises(SystemExit):
+            train.main(["--target-unsaveable-rate", value])
+
+
 @pytest.mark.parametrize(("module", "render_expected"), [(main, True), (train, False)])
 def test_entry_points_select_their_expected_render_mode(monkeypatch, module, render_expected):
     rendered = []
@@ -157,6 +166,7 @@ def test_headless_epoch_uses_configured_time_step(monkeypatch):
 @pytest.mark.parametrize("paddle_width", [80, 110])
 def test_validator_generates_fresh_scenarios_in_configured_ranges(monkeypatch, paddle_width):
     from src.ga.validation import EliteValidator
+    from src.components.serves import spawn_bounds
 
     applied_scenarios = []
 
@@ -174,6 +184,8 @@ def test_validator_generates_fresh_scenarios_in_configured_ranges(monkeypatch, p
                 ),
                 ai_paddle=SimpleNamespace(pos_x=0),
                 cpu_paddle=SimpleNamespace(pos_x=0),
+                reset_serve_counters=lambda: None,
+                record_serve=lambda ball: None,
             )]
             self.timeout = kwargs["timeout"]
             self.paddle_width = kwargs["paddle_width"]
@@ -210,7 +222,10 @@ def test_validator_generates_fresh_scenarios_in_configured_ranges(monkeypatch, p
     assert {scenario.ball_vertical_direction for scenario in scenarios} == {-1, 1}
     assert all(6 <= scenario.duration <= 18 for scenario in scenarios)
     assert all(scenario.paddle_width == paddle_width for scenario in scenarios)
-    assert all(10 <= scenario.ball_x <= 466 and 150 <= scenario.ball_y <= 350 for scenario in scenarios)
+    for scenario in scenarios:
+        bounds = spawn_bounds(validator.serve_geometry, scenario.ball_vertical_direction)
+        assert bounds.x_min <= scenario.ball_x <= bounds.x_max
+        assert bounds.y_min <= scenario.ball_y <= bounds.y_max
     assert all(paddle_width / 2 <= scenario.ai_paddle_x <= 476 - paddle_width / 2 for scenario in scenarios)
     assert all(paddle_width / 2 <= scenario.cpu_paddle_x <= 476 - paddle_width / 2 for scenario in scenarios)
     assert scenarios == validator.scenarios_for(0)
@@ -251,6 +266,12 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
             self.ai_paddle = SimpleNamespace(pos_x=0)
             self.cpu_paddle = SimpleNamespace(pos_x=0)
 
+        def reset_serve_counters(self):
+            pass
+
+        def record_serve(self, ball):
+            pass
+
     class FakeGame:
         instance = None
 
@@ -279,7 +300,7 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
 
         def configure_epoch(
             self, players, *, timeout, phase=None, generation=None,
-            paddle_width=None, validation_scenario=0, validation_count=0,
+            paddle_width=None, validation_scenario=0, validation_count=0, target_unsaveable_rate=None,
         ):
             self.players = players
             self.timeout = timeout
@@ -413,6 +434,7 @@ def test_rendered_and_headless_validation_share_scenario_metrics():
         speed=1,
         steps_per_frame=1,
         paddle_width=110,
+        target_unsaveable_rate=0.02,
     )
     elite = IndividualPlayer()
     headless_result = validator.evaluate(elite, 3)
@@ -426,6 +448,14 @@ def test_rendered_and_headless_validation_share_scenario_metrics():
     rendered_run = validator.start(elite, 3, game=rendered_game)
     assert rendered_game.zones[0].ai_paddle.width == 110
     assert rendered_game.zones[0].cpu_paddle.width == 110
+    assert rendered_game.zones[0].serve_geometry.target_unsaveable_rate == 0.02
+    zone = rendered_game.zones[0]
+    assert zone.serves_total == 1
+    from src.components.serves import is_serve_reachable
+    paddle = zone.ai_paddle if zone.ball.speed.y > 0 else zone.cpu_paddle
+    missed = not is_serve_reachable(zone.serve_geometry, zone.ball.pos_x, zone.ball.pos_y,
+                                    zone.ball.speed.x, zone.ball.speed.y, paddle.pos_x)
+    assert zone.serves_unsaveable_ai + zone.serves_unsaveable_cpu == int(missed)
     step_delta = 1 / 60
     while not rendered_run.is_complete:
         rendered_run.advance(1, step_delta)

@@ -29,6 +29,11 @@ class IndividualPlayer:
 
     def __init__(self):
         self.uid = None
+        self.origin = "initial"
+        self.source_uid = None
+        self.parent_1_uid = None
+        self.parent_2_uid = None
+        self.crossover_cut_points = None
         self.age = 0
         self.current_hit_streak = 0
         self.max_hit_streak = 0
@@ -195,6 +200,7 @@ class IndividualPlayer:
         }
 
         fitness = sum(fit_scores.values())
+        pre_multiplier_sum = fitness
 
         # A higher score_ratio implies player dominates the CPU
         fitness *= score_ratio_multiplier
@@ -208,6 +214,19 @@ class IndividualPlayer:
 
         self.scores['fitness'] = fitness
         self.fit_scores = fit_scores
+        self.fitness_decomposition = {
+            "gap_score": fit_scores["Gap"],
+            "move_bonus": fit_scores["Move-bonus"],
+            "hits_score": fit_scores["Hits"],
+            "hits_streak_score": fit_scores["Hits-streak"],
+            "winning_streak_score": fit_scores["Winning-streak"],
+            "pre_multiplier_sum": pre_multiplier_sum,
+            "score_ratio_multiplier": score_ratio_multiplier,
+            "victory_bonus_multiplier": victory_bonus_multiplier,
+            "fitness": fitness,
+            "move_bonus_share": fit_scores["Move-bonus"] / max(abs(pre_multiplier_sum), 1e-9),
+            "had_negative_pre_multiplier": pre_multiplier_sum < 0,
+        }
         return fitness
 
     def increase_age(self) -> int:
@@ -306,6 +325,7 @@ class IndividualPlayer:
             'fitness': 0,
         }
         self.fit_scores = None
+        self.fitness_decomposition = None
 
     def reset_defaults(self) -> None:
         """

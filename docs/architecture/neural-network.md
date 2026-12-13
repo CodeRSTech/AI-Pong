@@ -25,6 +25,15 @@ biases, then evaluates them together using batched matrix multiplication.
 This lets one forward pass evaluate all players at each simulation step.
 PyTorch uses CUDA when available and otherwise runs on the CPU.
 
+In the Arcade network panel, connection color indicates the weight's sign (blue
+for positive, coral for negative), and line thickness indicates its magnitude.
+Opacity shows the magnitude of the current signal: source-node activation
+multiplied by the connection weight. Signals are scaled relative to the strongest
+connection across the whole network in the current frame, so the strongest is
+fully opaque and zero signals are transparent. Connections without available
+source activations are hidden. Because the scale is relative, a connection's
+opacity can change when another connection's signal changes.
+
 `NumPy` is used for arrays, helpers such as
 the fitness function's squashing operation while `PyTorch` stores and
 evaluates the neural-net params.

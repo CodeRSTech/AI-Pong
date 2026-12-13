@@ -7,17 +7,21 @@ import json
 import math
 import random
 import sys
+import uuid
 from copy import deepcopy
+from dataclasses import asdict
 from datetime import datetime
 from itertools import count
 from pathlib import Path
 from statistics import mean, median
+from time import perf_counter
 
 import numpy as np
 import torch
 
 from src.ga.player import IndividualPlayer
 from src.ga.validation import EliteValidator
+from src.components.serves import spawn_bounds
 from src.fast_forward import FAST_FORWARD_POLICY
 from src.utils import logger
 from src.utils.functions import two_point_crossover
@@ -33,6 +37,16 @@ class GeneticAlgorithm:
         "generation", "best_fitness", "mean_fitness", "median_fitness",
         "player_score", "cpu_score", "player_hits", "cpu_hits",
     )
+    individual_fields = (
+        "generation", "rank", "uid", "origin", "source_uid", "parent_1_uid", "parent_2_uid",
+        "crossover_cut_start", "crossover_cut_end", "age", "player_score", "cpu_score",
+        "score_gap", "score_ratio", "player_hits", "cpu_hits", "hits_ratio", "hit_streak",
+        "winning_streak", "left_moves", "right_moves", "total_moves", "moves_ratio",
+        "normal_ticks", "physical_steps", "serves_total", "serves_unsaveable_ai",
+        "serves_unsaveable_cpu", "gap_score", "move_bonus", "hits_score", "hits_streak_score",
+        "winning_streak_score", "pre_multiplier_sum", "score_ratio_multiplier",
+        "victory_bonus_multiplier", "fitness", "move_bonus_share", "had_negative_pre_multiplier",
+    )
 
     def __init__(
         self,
@@ -47,6 +61,8 @@ class GeneticAlgorithm:
         steps_per_frame: int = VARIABLES["STEPS_PER_FRAME"],
         validation_games: int = 2,
         sound_enabled: bool = True,
+        verbose_logging: bool = True,
+        target_unsaveable_rate: float | None = None,
     ):
         if len(population) < 2:
             raise ValueError("The genetic algorithm requires at least two individuals.")
@@ -69,6 +85,7 @@ class GeneticAlgorithm:
         self.population_size = len(population)
         self.render = render
         self.sound_enabled = render and sound_enabled
+        self.verbose_logging = verbose_logging
         self.seed = seed
         self.timeout = timeout
         self.fps = fps
@@ -82,6 +99,7 @@ class GeneticAlgorithm:
             speed=speed,
             steps_per_frame=steps_per_frame,
             paddle_width=self.paddle_width,
+            target_unsaveable_rate=target_unsaveable_rate,
         )
         self.validation_reached = False
         self.validation_status = None
@@ -92,6 +110,10 @@ class GeneticAlgorithm:
         self._fitness_cursor = 0
         self._offsprings = []
         self._validation_run = None
+        self._gameplay_snapshot = {}
+        self._audit = None
+        self._mating_children = []
+        self._gameplay_started = None
         timestamp = datetime.now().astimezone().strftime("%Y%m%dT%H%M%S.%f")
         self.run_dir = Path(output_dir) / timestamp
         self.generation = 0
@@ -123,7 +145,17 @@ class GeneticAlgorithm:
             "torch_device": "cuda" if torch.cuda.is_available() else "cpu",
             "torch_threads": torch.get_num_threads(),
             "sound_enabled": self.sound_enabled,
-            "variables": {**VARIABLES, "PADDLE_WIDTH": self.paddle_width},
+            "verbose_logging": self.verbose_logging,
+            "spawn": {
+                "target_unsaveable_rate": self.validator.serve_geometry.target_unsaveable_rate,
+                "geometry": asdict(self.validator.serve_geometry),
+                "up": asdict(spawn_bounds(self.validator.serve_geometry, -1)),
+                "down": asdict(spawn_bounds(self.validator.serve_geometry, 1)),
+            },
+            "variables": {
+                **VARIABLES, "PADDLE_WIDTH": self.paddle_width,
+                "TARGET_UNSAVEABLE_RATE": self.validator.serve_geometry.target_unsaveable_rate,
+            },
             "validation": {
                 "seed": self.validator.seed,
                 "games": self.validator.games,
@@ -136,6 +168,14 @@ class GeneticAlgorithm:
         (self.run_dir / "settings.json").write_text(
             json.dumps(configuration, indent=2) + "\n", encoding="utf-8"
         )
+        for direction in ("up", "down"):
+            estimate = configuration["spawn"][direction]["estimated_unsaveable_rate"]
+            if estimate > configuration["spawn"]["target_unsaveable_rate"] * 1.25:
+                logger.warning(
+                    "{}-going serves have an estimated {:.2%} unsaveable rate; "
+                    "the sampled bounds could not reach the configured target.",
+                    direction.capitalize(), estimate,
+                )
         logger.info(
             "Starting GA for {} generations.",
             runs if runs is not None else "unlimited",
@@ -164,6 +204,7 @@ class GeneticAlgorithm:
 
     def epoch(self) -> None:
         """Play one generation, with or without an Arcade window."""
+        self._gameplay_started = perf_counter()
         for player in self.population:
             player.reset_scores()
 
@@ -172,11 +213,14 @@ class GeneticAlgorithm:
 
         game = Game(
             self.population,
+            width=self.validator.width,
+            height=self.validator.height,
             timeout=self.timeout,
             fps=self.fps,
             speed=self.speed,
             steps_per_frame=self.steps_per_frame,
             paddle_width=self.paddle_width,
+            target_unsaveable_rate=self.validator.serve_geometry.target_unsaveable_rate,
             validation_status=self.validation_status,
             sound_enabled=self.sound_enabled,
         )
@@ -199,12 +243,14 @@ class GeneticAlgorithm:
 
             self.population = game.run_headless(step_delta, report_progress)
 
+        self._capture_gameplay(game)
         for player in self.population:
             player.age += 1
 
     def _begin_rendered_generation(self, generation: int) -> None:
         """Start gameplay inside the window already owned by the rendered run."""
         self.generation = generation
+        self._gameplay_started = perf_counter()
         logger.info("Generation: {}, Population: {}", generation, self.population_size)
         for player in self.population:
             player.reset_scores()
@@ -215,11 +261,14 @@ class GeneticAlgorithm:
 
             self._rendered_game = Game(
                 self.population,
+                width=self.validator.width,
+                height=self.validator.height,
                 timeout=self.timeout,
                 fps=self.fps,
                 speed=self.speed,
                 steps_per_frame=self.steps_per_frame,
                 paddle_width=self.paddle_width,
+                target_unsaveable_rate=self.validator.serve_geometry.target_unsaveable_rate,
                 validation_status=self.validation_status,
                 sound_enabled=self.sound_enabled,
                 generation=generation,
@@ -251,6 +300,7 @@ class GeneticAlgorithm:
             game.run_steps(self.steps_per_frame, delta_time / self.steps_per_frame)
             self._set_display_scores(game)
             if game.is_finished:
+                self._capture_gameplay(game)
                 for player in self.population:
                     player.age += 1
                 self._fitness_cursor = 0
@@ -359,6 +409,76 @@ class GeneticAlgorithm:
 
         self._append_metrics(self.generation)
         self.save_generation_samples()
+        if self.verbose_logging:
+            self._begin_telemetry()
+
+    def _capture_gameplay(self, game) -> None:
+        """Snapshot training before validation reuses the rendered game."""
+        self._gameplay_snapshot = {
+            "wall_time_seconds": perf_counter() - self._gameplay_started if self._gameplay_started else None,
+            "simulated_time_seconds": getattr(game, "time_running", None),
+            "normal_ticks": getattr(game, "normal_ticks", None),
+            "zones": {
+                id(zone.ai_player): {
+                    field: getattr(zone, field)
+                    for field in ("physical_steps", "serves_total", "serves_unsaveable_ai",
+                                  "serves_unsaveable_cpu")
+                }
+                for zone in getattr(game, "zones", [])
+                if hasattr(zone, "ai_player") and hasattr(zone, "physical_steps")
+            },
+        }
+
+    def _begin_telemetry(self) -> None:
+        snapshot = self._gameplay_snapshot
+        rows = []
+        for rank, player in enumerate(self.population):
+            scores = player.scores
+            fit = player.fit_scores
+            cuts = player.crossover_cut_points
+            row = {
+                "generation": self.generation, "rank": rank, "uid": str(player.uid),
+                "origin": player.origin, "source_uid": player.source_uid,
+                "parent_1_uid": player.parent_1_uid, "parent_2_uid": player.parent_2_uid,
+                "crossover_cut_start": cuts[0] if cuts else None,
+                "crossover_cut_end": cuts[1] if cuts else None, "age": player.age,
+                "player_score": scores["Player"], "cpu_score": scores["CPU"],
+                "score_gap": scores["Player"] - scores["CPU"], "score_ratio": fit["Score Ratio"],
+                "player_hits": scores["Player Hits"], "cpu_hits": scores["CPU Hits"],
+                "hits_ratio": scores["Player Hits"] / (scores["CPU Hits"] + 1),
+                "hit_streak": scores["Hit Streak"], "winning_streak": scores["Winning Streak"],
+                "left_moves": scores["Left Moves"], "right_moves": scores["Right Moves"],
+                "total_moves": fit["Total Moves"], "moves_ratio": fit["Move Ratio"],
+                "normal_ticks": snapshot.get("normal_ticks"),
+                **snapshot.get("zones", {}).get(id(player), {}),
+                **player.fitness_decomposition,
+            }
+            rows.append(row)
+        path = self.run_dir / "individuals.csv"
+        with path.open("a", newline="", encoding="utf-8") as file:
+            writer = csv.DictWriter(file, fieldnames=self.individual_fields)
+            if file.tell() == 0:
+                writer.writeheader()
+            writer.writerows(rows)
+        fitnesses = [row["fitness"] for row in rows]
+        physical = [row["physical_steps"] for row in rows if "physical_steps" in row]
+        self._audit = {
+            "generation": self.generation, "render": self.render,
+            "wall_time_seconds": snapshot.get("wall_time_seconds"),
+            "simulated_time_seconds": snapshot.get("simulated_time_seconds"),
+            "configured_timeout_seconds": self.timeout, "normal_ticks": snapshot.get("normal_ticks"),
+            "mean_physical_steps_per_zone": mean(physical) if physical else None,
+            "population_size": len(rows), "best_fitness": max(fitnesses),
+            "mean_fitness": mean(fitnesses), "median_fitness": median(fitnesses),
+            "min_fitness": min(fitnesses),
+            "negative_pre_multiplier_count": sum(row["had_negative_pre_multiplier"] for row in rows),
+            "mean_move_bonus_share": mean(row["move_bonus_share"] for row in rows),
+            "mean_moves_ratio": mean(row["moves_ratio"] for row in rows),
+            "elite_copies_added": [], "probabilistic_survivors": [],
+            "post_repopulate_fresh_uids": [], "dropped_before_next_gen_uids": [],
+            "matings": [], "mutation_scale": 0.2, "mutation_probability": 0.1,
+        }
+        self._mating_children = []
 
     def _record_validation(self, result: dict) -> None:
         """Persist shared suite results and latch the success indicator for the window."""
@@ -455,26 +575,56 @@ class GeneticAlgorithm:
         min_score = weakest.get_fitness()
         score_range = max_score - min_score
         survivors = deepcopy(elites) + deepcopy(elites) + deepcopy(elites)
+        for index, clone in enumerate(survivors):
+            original = elites[index % num_elites]
+            clone.uid = uuid.uuid4()
+            clone.origin = "elite_clone"
+            clone.source_uid = str(original.uid)
+            if self._audit is not None:
+                self._audit["elite_copies_added"].append({
+                    "uid": str(clone.uid), "source_uid": clone.source_uid,
+                })
 
-        for player in population:
+        retained = 0
+        for rank, player in enumerate(population):
             player_score = player.get_fitness()
             favourable_factor = (
                 (player_score - min_score) / score_range if score_range > 0 else 0.1
             )
             if random.random() < favourable_factor:
+                retained += 1
+                if self._audit is not None:
+                    self._audit["probabilistic_survivors"].append({
+                        "uid": str(player.uid), "rank": rank, "fitness": player_score,
+                        "favourable_factor": favourable_factor, "was_already_elite": rank < num_elites,
+                    })
+                player.origin = "survivor"
+                player.source_uid = str(player.uid)
                 survivors.append(player)
 
         self.population = survivors
+        if self._audit is not None:
+            self._audit.update({
+                "num_elites": num_elites, "elite_uids": [str(player.uid) for player in elites],
+                "culled_count": len(population) - retained, "post_cull_size": len(survivors),
+            })
 
     def repopulate(self) -> None:
         """Restore the population to its configured size."""
         logger.info("Repopulating population...")
         current_size = len(self.population)
         if current_size < self.population_size:
-            self.population.extend(
-                IndividualPlayer() for _ in range(self.population_size - current_size)
-            )
+            for _ in range(self.population_size - current_size):
+                player = IndividualPlayer()
+                player.origin = "fresh_random"
+                self.population.append(player)
+                if self._audit is not None:
+                    self._audit["post_repopulate_fresh_uids"].append(str(player.uid))
         elif current_size > self.population_size:
+            if self._audit is not None:
+                self._audit["dropped_before_next_gen_uids"].extend(
+                    str(player.uid) for player in self.population[self.population_size:]
+                )
             del self.population[self.population_size:]
 
     def crossover(self) -> list[IndividualPlayer]:
@@ -486,13 +636,26 @@ class GeneticAlgorithm:
 
         mating_pool = self.population[:num_to_mate]
         random.shuffle(mating_pool)
+        if self._audit is not None:
+            uids = [str(player.uid) for player in mating_pool]
+            self._audit.update({
+                "mating_pool_size": len(mating_pool), "mating_pool_unique_uids": len(set(uids)),
+                "mating_pool_uids": uids,
+                "mating_pool_unique_sources": len({player.source_uid or str(player.uid)
+                                                    for player in mating_pool}),
+            })
         offsprings = []
         for index in range(0, len(mating_pool), 2):
             parent_1, parent_2 = mating_pool[index:index + 2]
-            offsprings.extend((
-                two_point_crossover(parent_1, parent_2),
-                two_point_crossover(parent_2, parent_1),
-            ))
+            child_1 = two_point_crossover(parent_1, parent_2)
+            child_2 = two_point_crossover(parent_2, parent_1)
+            for child, first, second in ((child_1, parent_1, parent_2), (child_2, parent_2, parent_1)):
+                child.origin = "offspring"
+                child.parent_1_uid = str(first.uid)
+                child.parent_2_uid = str(second.uid)
+            offsprings.extend((child_1, child_2))
+            if self._audit is not None:
+                self._mating_children.append((parent_1, parent_2, child_1, child_2))
 
         logger.debug("Number of offsprings: {}", len(offsprings))
         return offsprings
@@ -504,8 +667,34 @@ class GeneticAlgorithm:
             offspring.neural_net.mutate(mutation_scale=0.2)
         offspring = offsprings[:self.population_size]
         survivors = self.population[:self.population_size - len(offspring)]
+        if self._audit is not None:
+            self._audit["dropped_before_next_gen_uids"].extend(
+                str(player.uid) for player in self.population[len(survivors):]
+            )
         self.population = survivors + offspring
         self.repopulate()
+        if self._audit is not None:
+            for parent_1, parent_2, child_1, child_2 in self._mating_children:
+                source_1 = parent_1.source_uid or str(parent_1.uid)
+                source_2 = parent_2.source_uid or str(parent_2.uid)
+                self._audit["matings"].append({
+                    "parent_1_uid": str(parent_1.uid), "parent_2_uid": str(parent_2.uid),
+                    "parent_1_source_uid": source_1, "parent_2_source_uid": source_2,
+                    "is_clone_self_cross": source_1 == source_2,
+                    "cut_points": [child_1.crossover_cut_points, child_2.crossover_cut_points],
+                    "child_1_uid": str(child_1.uid), "child_2_uid": str(child_2.uid),
+                })
+            self._audit["next_gen_origin_counts"] = {
+                origin: sum(player.origin == origin for player in self.population)
+                for origin in ("elite_clone", "survivor", "offspring", "fresh_random")
+            }
+            self._audit["next_gen_unique_lineage_count"] = len({
+                player.source_uid or str(player.uid) for player in self.population
+            })
+            with (self.run_dir / "ga_lineage.jsonl").open("a", encoding="utf-8") as file:
+                file.write(json.dumps(self._audit) + "\n")
+            self._audit = None
+            self._mating_children = []
 
     def save_generation_samples(self, top_n: int = 2) -> None:
         """Save the generation's top checkpoints and its current elite."""

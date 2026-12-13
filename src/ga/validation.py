@@ -8,7 +8,10 @@ import numpy as np
 import torch
 
 from src.ga.player import IndividualPlayer
+from src.components.playzone import PlayZone
+from src.components.serves import ServeGeometry, spawn_bounds
 from src.utils import logger
+from src.utils.functions import BALL_HEIGHT, BALL_WIDTH, PADDLE_HEIGHT
 from src.variables import VARIABLES, validate_paddle_width
 
 
@@ -41,6 +44,7 @@ class EliteValidator:
         steps_per_frame: int = 15,
         width: int | None = None,
         height: int | None = None,
+        target_unsaveable_rate: float | None = None,
     ):
         width = VARIABLES["WIDTH"] if width is None else width
         height = VARIABLES["HEIGHT"] if height is None else height
@@ -64,20 +68,28 @@ class EliteValidator:
         self.steps_per_frame = steps_per_frame
         self.width = width
         self.height = height
+        self.serve_geometry = ServeGeometry(
+            width, height, paddle_width, PADDLE_HEIGHT, speed,
+            BALL_WIDTH, BALL_HEIGHT, PlayZone.ball_speed_magnitude,
+            target_unsaveable_rate=(VARIABLES["TARGET_UNSAVEABLE_RATE"] if target_unsaveable_rate is None
+                                    else target_unsaveable_rate),
+        )
 
     def scenarios_for(self, generation: int) -> list[ValidationScenario]:
         rng = random.Random(self.seed + generation * 1_000_003)
         scenarios = []
         for index in range(self.games):
             half_paddle = self.paddle_width / 2
+            direction = rng.choice((-1, 1))
+            bounds = spawn_bounds(self.serve_geometry, direction)
             scenarios.append(
                 ValidationScenario(
                     seed=self.seed + generation * self.games + index + 1,
                     duration=rng.uniform(*self.duration_range),
                     paddle_width=self.paddle_width,
-                    ball_x=rng.uniform(10, self.width - 10),
-                    ball_y=rng.uniform(self.height / 2 - 100, self.height / 2 + 100),
-                    ball_vertical_direction=rng.choice((-1, 1)),
+                    ball_x=rng.uniform(bounds.x_min, bounds.x_max),
+                    ball_y=rng.uniform(bounds.y_min, bounds.y_max),
+                    ball_vertical_direction=direction,
                     ai_paddle_x=rng.uniform(half_paddle, self.width - half_paddle),
                     cpu_paddle_x=rng.uniform(half_paddle, self.width - half_paddle),
                 )
@@ -96,6 +108,8 @@ class EliteValidator:
         zone.ball.speed.y = abs(zone.ball.speed.y) * scenario.ball_vertical_direction
         zone.ai_paddle.pos_x = scenario.ai_paddle_x
         zone.cpu_paddle.pos_x = scenario.cpu_paddle_x
+        zone.reset_serve_counters()
+        zone.record_serve(zone.ball)
 
     def aggregate(self, generation: int, results: list[dict]) -> dict:
         """Summarize per-scenario outcomes identically for every validation mode."""
@@ -202,6 +216,7 @@ class EliteValidationRun:
                 speed=self.validator.speed,
                 steps_per_frame=self.validator.steps_per_frame,
                 paddle_width=scenario.paddle_width,
+                target_unsaveable_rate=self.validator.serve_geometry.target_unsaveable_rate,
             )
         else:
             self.game.configure_epoch(
@@ -212,6 +227,7 @@ class EliteValidationRun:
                 generation=self.generation,
                 validation_scenario=self.scenario_index + 1,
                 validation_count=self.validator.games,
+                target_unsaveable_rate=self.validator.serve_geometry.target_unsaveable_rate,
             )
             # A single-player display lock keeps draw cadence out of the scenario RNG stream.
             self.game._display_player = self.player

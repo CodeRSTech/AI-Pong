@@ -106,6 +106,25 @@ def test_benchmark_uses_training_width_or_legacy_default(training_run, tmp_path,
     assert provenance["paddle_width_range_pixels"] == [expected, expected]
 
 
+def test_benchmark_uses_recorded_spawn_target(training_run, tmp_path, monkeypatch):
+    from src.ga.validation import EliteValidator
+
+    settings_path = training_run / "settings.json"
+    settings = json.loads(settings_path.read_text(encoding="utf-8"))
+    settings["spawn"]["target_unsaveable_rate"] = 0.02
+    settings_path.write_text(json.dumps(settings), encoding="utf-8")
+    seen = []
+    original = EliteValidator.evaluate
+
+    def capture(self, elite, generation):
+        seen.append(self.serve_geometry.target_unsaveable_rate)
+        return original(self, elite, generation)
+
+    monkeypatch.setattr(EliteValidator, "evaluate", capture)
+    benchmark(training_run, tmp_path / "target", seed=25, games=1)
+    assert seen == [0.02, 0.02]
+
+
 @pytest.mark.parametrize("recorded_width", [None, 0, 477, "80"])
 def test_benchmark_rejects_invalid_recorded_paddle_width(training_run, tmp_path, recorded_width):
     settings_path = training_run / "settings.json"

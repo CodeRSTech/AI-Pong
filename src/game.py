@@ -314,6 +314,7 @@ class _PongWindow(arcade.Window):
         layers_positions = self._nn_layers_positions
         player = self.game.get_display_player()
         net = getattr(player, "neural_net", None)
+        acts = getattr(net, "last_activations", None) if net else None
 
         # 4. Draw Weights (Connections) — skip if net is missing or has no layers
         # --------------------------------------------------------------------------------------------------------------
@@ -330,20 +331,40 @@ class _PongWindow(arcade.Window):
             negative_color = WEIGHT_NEGATIVE
             min_weight_thickness, max_weight_thickness = 0.5, 2.0
 
+            signals = []
+            max_abs_signal = 0.0
             for layer_i, linear_weights in enumerate(weights):
+                if acts is None or layer_i >= len(acts):
+                    signals.append(None)
+                    continue
+                source_activations = acts[layer_i][0][:linear_weights.shape[1]]
+                layer_signals = linear_weights[:, :len(source_activations)] * source_activations
+                signals.append(layer_signals)
+                if layer_signals.size:
+                    max_abs_signal = max(max_abs_signal, float(np.abs(layer_signals).max()))
+
+            for layer_i, linear_weights in enumerate(weights):
+                layer_signals = signals[layer_i]
+                if layer_signals is None:
+                    continue
                 source_nodes = layers_positions[layer_i]
                 destination_nodes = layers_positions[layer_i + 1]
                 for dst_j, (x2, y2) in enumerate(destination_nodes):
                     for src_i, (x1, y1) in enumerate(source_nodes):
+                        if src_i >= layer_signals.shape[1]:
+                            continue
                         w = float(linear_weights[dst_j, src_i])
                         t = abs(w) / max_abs_w
                         thickness = min_weight_thickness + t * (max_weight_thickness - min_weight_thickness)
                         color = positive_color if w >= 0 else negative_color
-                        arcade.draw_line(x1, y1, x2, y2, color, thickness)
+                        alpha = (
+                            round(255 * abs(float(layer_signals[dst_j, src_i])) / max_abs_signal)
+                            if max_abs_signal else 0
+                        )
+                        arcade.draw_line(x1, y1, x2, y2, (*color, alpha), thickness)
 
         # 5. Draw Neurons (with Activations) — always render nodes based on positions
         # --------------------------------------------------------------------------------------------------------------
-        acts = getattr(net, "last_activations", None) if net else None
         network_node_radius = self.network_node_radius
         active_out_idx = None
         if net and getattr(net, "last_output_binary", None) is not None:
@@ -421,7 +442,7 @@ class Game:
                  fps=VARIABLES['FPS'], timeout=VARIABLES['TIME_OUT'],
                  speed=VARIABLES['SPEED'], steps_per_frame=VARIABLES['STEPS_PER_FRAME'],
                  paddle_width=None, validation_status=None, sound_enabled=False,
-                 generation=0, training_phase="Gameplay"):
+                 generation=0, training_phase="Gameplay", target_unsaveable_rate=None):
 
         if not players:
             raise ValueError("Game requires at least one player.")
@@ -440,11 +461,14 @@ class Game:
         
         self.batched_brain = None
         self.time_running = 0.0
+        self.normal_ticks = 0
         self.display_score = False
         self.fps = fps
         self.speed = speed
         self.steps_per_frame = steps_per_frame
         self.paddle_width = VARIABLES["PADDLE_WIDTH"] if paddle_width is None else paddle_width
+        self.target_unsaveable_rate = (VARIABLES["TARGET_UNSAVEABLE_RATE"] if target_unsaveable_rate is None
+                                       else target_unsaveable_rate)
         self.timeout = timeout
         self.validation_status = validation_status
         self.sound_enabled = sound_enabled
@@ -479,6 +503,7 @@ class Game:
         generation=None,
         validation_scenario=0,
         validation_count=0,
+        target_unsaveable_rate=None,
     ) -> None:
         """Replace a simulation epoch without transferring or recreating its Arcade window."""
         if not players:
@@ -488,13 +513,18 @@ class Game:
             raise ValueError("timeout must be positive, or -1 for an unbounded game.")
         next_paddle_width = self.paddle_width if paddle_width is None else paddle_width
         validate_paddle_width(next_paddle_width, self.play_width)
+        next_target = self.target_unsaveable_rate if target_unsaveable_rate is None else target_unsaveable_rate
+        if not math.isfinite(next_target) or not 0 <= next_target <= 1:
+            raise ValueError("target_unsaveable_rate must be finite and in [0, 1].")
 
         self.players = players
         self.timeout = next_timeout
         self.paddle_width = next_paddle_width
+        self.target_unsaveable_rate = next_target
         self.num_zones = len(players)
         self.batched_brain = None
         self.time_running = 0.0
+        self.normal_ticks = 0
         self._display_player = None
         self._display_zone = None
         self.zones = []
@@ -515,6 +545,7 @@ class Game:
                     player,
                     best_score,
                     paddle_width=self.paddle_width,
+                    target_unsaveable_rate=self.target_unsaveable_rate,
                     sound_event_callback=(
                         lambda event, zone_index=i: self._dispatch_sound_event(
                             self.zones[zone_index], event
@@ -551,6 +582,7 @@ class Game:
             zone = self.zones[index]
             zone.ai_player.apply_move(zone, bool(outputs[row][0]), bool(outputs[row][1]))
             zone.update()
+            zone.physical_steps += 1
 
     def step_physical(self, step_delta: float) -> None:
         """Advance all zones by exactly one physical decision, without scheduling."""
@@ -566,6 +598,7 @@ class Game:
         if not math.isfinite(step_delta) or step_delta <= 0:
             raise ValueError("step_delta must be a finite positive value.")
         self.time_running += step_delta
+        self.normal_ticks += 1
         credits = self._time_credit
         for index in range(self.num_zones):
             credits[index] += 1.0

@@ -15,6 +15,10 @@ from numpy.random import random
 from src.components import Ball, Paddle, Vec2
 from src.utils import logger
 
+PADDLE_HEIGHT = 10
+BALL_WIDTH = 12
+BALL_HEIGHT = 12
+
 
 class ActivationsMismatchError(SyntaxError):
     """
@@ -153,6 +157,7 @@ def two_point_crossover(player_1, player_2, *, cut_points: tuple[int, int] | Non
     new_net.last_output_raw = None
     new_net.last_output_binary = None
     new_player.neural_net = new_net
+    new_player.crossover_cut_points = cut_points
     return new_player
 
 def skew_ball_direction(ball, paddle, is_cpu=False) -> None:
@@ -208,9 +213,9 @@ def create_paddle(screen_width, screen_height, color, is_cpu=False, width=80) ->
         color: RGB tuple.
         is_cpu: If True, place at top; else bottom.
     """
-    left = screen_width // 2
-    top = 0 if is_cpu else screen_height - 10
-    paddle = Paddle(left, top, width, 10)
+    left = screen_width / 2
+    top = 0 if is_cpu else screen_height - PADDLE_HEIGHT
+    paddle = Paddle(left, top, width, PADDLE_HEIGHT)
     paddle.color = color
     paddle.pos_x = left
     return paddle
@@ -220,7 +225,7 @@ def create_ball() -> Ball:
     """
     Create a new Ball object with random velocity and color.
     """
-    ball = Ball(150, 150, 12, 12)
+    ball = Ball(150, 150, BALL_WIDTH, BALL_HEIGHT)
     ball.speed = Vec2(2, 0)
     ball.speed.rotate_ip(random() * 360)
     ball.color = (

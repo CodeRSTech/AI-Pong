@@ -10,6 +10,7 @@ VARIABLES = {
     'WIDTH': 476,
     'HEIGHT': 500,
     'PADDLE_WIDTH': 80,
+    'TARGET_UNSAVEABLE_RATE': 0.01,
     'FPS': 144,  # Logical updates per second (used to set Arcade update rate)
     'TIME_OUT': 12,  # Seconds per generation; -1 for infinite
     'SPEED': 2.5,  # Multiplier for the update rate

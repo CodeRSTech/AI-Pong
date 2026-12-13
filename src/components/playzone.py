@@ -10,6 +10,7 @@ from typing import Callable
 
 from src.utils.functions import skew_ball_direction, create_paddle, create_ball
 from src.components.colors import CPU_ACCENT, PLAYER_ACCENT
+from src.components.serves import ServeGeometry, is_serve_reachable, spawn_bounds
 from src.variables import VARIABLES, validate_paddle_width
 
 
@@ -33,6 +34,7 @@ class PlayZone:
         best_ai_fitness=0,
         paddle_width=None,
         sound_event_callback: Callable[[str], None] | None = None,
+        target_unsaveable_rate=None,
     ):
         """
         Args:
@@ -60,6 +62,16 @@ class PlayZone:
         )
         self.ai_player = ai_player
         self.best_ai_fitness = best_ai_fitness
+        self.serve_geometry = ServeGeometry(
+            width, height, paddle_width, self.ai_paddle.height, speed,
+            self.ball.width, self.ball.height, self.ball_speed_magnitude,
+            target_unsaveable_rate=(VARIABLES["TARGET_UNSAVEABLE_RATE"] if target_unsaveable_rate is None
+                                    else target_unsaveable_rate),
+        )
+        self.serves_total = 0
+        self.serves_unsaveable_ai = 0
+        self.serves_unsaveable_cpu = 0
+        self.physical_steps = 0
 
         self.respawn_ball(self.ball)
 
@@ -193,17 +205,32 @@ class PlayZone:
         Respawn the ball near the vertical center with a random X.
         """
         from src.components.geometry import Vec2
-        from random import random, choice, randint
+        from random import random, choice, uniform
 
         self.ai_player.reset_hit_streak()
-        # Re-seed position
-        ball.pos_x = randint(10, self.WIDTH - 10)
-        ball.pos_y = randint(self.HEIGHT // 2 - 100, self.HEIGHT // 2 + 100)
-
-        # Re-seed speed with a safe angle (avoid near-horizontal)
-        # Ensure the ball heads generally towards a paddle (pick vertical sign randomly)
         vy_sign = choice([-1.0, 1.0])
-        # Pick a small horizontal component so path is learnable, avoid 0
-        vx = (0.3 + 0.5 * random()) * choice([-1.0, 1.0]) * self.ball_speed_magnitude * 0.4
+        bounds = spawn_bounds(self.serve_geometry, int(vy_sign))
+        ball.pos_x = uniform(bounds.x_min, bounds.x_max)
+        ball.pos_y = uniform(bounds.y_min, bounds.y_max)
+        vx = (self.serve_geometry.vx_fraction_min +
+              (self.serve_geometry.vx_fraction_max - self.serve_geometry.vx_fraction_min) * random()
+              ) * choice([-1.0, 1.0]) * self.ball_speed_magnitude
         vy = vy_sign * (self.ball_speed_magnitude * (1.0 - abs(vx) / self.ball_speed_magnitude))
         ball.speed = Vec2(vx, vy)
+        self.record_serve(ball)
+
+    def record_serve(self, ball) -> None:
+        """Count a serve against the receiving paddle's current position."""
+        self.serves_total += 1
+        paddle = self.ai_paddle if ball.speed.y > 0 else self.cpu_paddle
+        if not is_serve_reachable(self.serve_geometry, ball.pos_x, ball.pos_y,
+                                  ball.speed.x, ball.speed.y, paddle.pos_x):
+            if ball.speed.y > 0:
+                self.serves_unsaveable_ai += 1
+            else:
+                self.serves_unsaveable_cpu += 1
+
+    def reset_serve_counters(self) -> None:
+        self.serves_total = 0
+        self.serves_unsaveable_ai = 0
+        self.serves_unsaveable_cpu = 0
