@@ -63,6 +63,7 @@ class _PongWindow(arcade.Window):
         arcade.set_background_color(ARENA_BACKGROUND)
         self.time_running = 0.0  # seconds
         self._exiting = False
+        self.network_panel_visible = True
         self._nn_cache_key = None
         self._nn_layers_positions = None
         # Cache for Text objects to avoid per-frame draw_text calls
@@ -75,6 +76,14 @@ class _PongWindow(arcade.Window):
         finally:
             super().on_close()
 
+    def on_key_press(self, symbol: int, modifiers: int) -> None:
+        if symbol == arcade.key.N:
+            self.network_panel_visible = not self.network_panel_visible
+            width = self.game.play_width
+            if self.network_panel_visible:
+                width += self.game.panel_width
+            self.set_size(width, self.game.height)
+
     def on_draw(self):
         # Clear the back buffer for this frame
         self.clear()
@@ -83,7 +92,7 @@ class _PongWindow(arcade.Window):
         # pass just to populate the cached state of the displayed player.
         display_player = self.game.get_display_player()
         display_zone = self.game.get_display_zone()
-        if display_player and display_zone:
+        if self.network_panel_visible and display_player and display_zone:
             display_player.think(display_player.look(display_zone))
 
         window_h = self.height
@@ -132,7 +141,8 @@ class _PongWindow(arcade.Window):
                 anchor_y="center",
             )
 
-        self._draw_network_panel()
+        if self.network_panel_visible:
+            self._draw_network_panel()
 
     def _draw_training_status(self) -> None:
         """Keep lifecycle transitions legible while the same window stays active."""
