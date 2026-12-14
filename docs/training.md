@@ -22,6 +22,11 @@ Headless runs report progress every tenth of each generation, including measured
 
 Rendered `src.main` training and `src.tester` playback use synthesized paddle-hit, wall-bounce, and scoring sounds by default. Use `--no-sound` to mute either rendered command. Headless training does not initialize or play sounds.
 
+Press **N** in either rendered window to hide or show the network panel. The
+panel starts visible. Hiding it narrows the window to the unchanged court and
+skips the panel's drawing and display-only inference; the setting persists
+across training and validation phases in the same window.
+
 ## Rendered generation lifecycle
 
 `python -m src.main` keeps one Arcade window open while it moves through

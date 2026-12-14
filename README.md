@@ -158,6 +158,8 @@ python -m src.main
 
 Rendered games use synthesized paddle-hit, wall-bounce, and scoring sounds by default. Disable audio with `python -m src.main --no-sound` or `python -m src.tester --no-sound`; headless training remains silent.
 
+In rendered training and tester playback, press **N** to hide or show the network panel. It is visible by default; hiding it narrows the window to the court and skips panel drawing and its extra inference.
+
 Run headless training with periodic progress output:
 
 ```bash

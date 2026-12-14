@@ -26,6 +26,13 @@ without individual rendering. Use `python -m src.main` for rendered training
 or `python -m src.train` for headless training with progress logs. Both run
 until interrupted unless `--generations` sets a limit.
 
+In rendered training and `python -m src.tester`, press **N** to toggle the
+network panel, which starts visible. Hiding it narrows the window to the
+existing court width and skips network drawing and the extra prediction used
+to display activations; the population's batched gameplay inference continues.
+The visibility choice persists while the training window changes phases.
+Actual performance savings depend on the workload.
+
 The gameplay representative is a display choice, not a promise that the
 fitness-ranked elite is being shown. After fitness ranking, the first-ranked
 individual is checkpointed and used for validation; that checkpoint is written
