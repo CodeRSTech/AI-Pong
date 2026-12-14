@@ -16,7 +16,7 @@ Mutation settings are currently code constants rather than CLI options: offsprin
 
 `FPS` is the base update rate; `SPEED` multiplies the Arcade update rate and is also passed to play zones to affect paddle movement. `STEPS_PER_FRAME` (default 15) determines the number of normal-time ticks evaluated on each Arcade update. The approximate tick rate is `FPS × SPEED × STEPS_PER_FRAME` per normal-time second. The per-tick time increment is scaled so `TIME_OUT` remains a normal-time budget, not a number of physical steps.
 
-Shallow trajectories receive independent extra physical steps, up to 5× near horizontal; see [simulation rules](architecture/simulation-rendering.md). Each zone has the same timeout budget but may get a different number of decisions and scoring opportunities. This changes fitness and prevents direct comparison with runs before fast-forward. `settings.json` records the policy; benchmark provenance records both the training and evaluation policies and warns when they differ. Existing checkpoints still load.
+Shallow trajectories receive independent extra physical steps, up to 5× near horizontal; see [simulation rules](architecture/simulation-rendering.md). Each zone has the same timeout budget but may get a different number of decisions and scoring opportunities. This changes fitness and prevents direct comparison with runs before fast-forward. `settings.json` records the policy; benchmark provenance records both the training and evaluation policies and warns when they differ. Fast-forward alone does not change checkpoint shapes, but 2.0.0's three-output network does: older two-output Python checkpoints require retraining. See [migration guidance](releases/2.0.0.md#compatibility-and-migration).
 
 Headless runs report progress every tenth of each generation, including measured normal-time ticks per second. Fast-forward may increase computation and wall-clock runtime even though it reduces the normal-time budget spent waiting for shallow rallies. `--torch-threads` controls PyTorch's CPU intra-op parallelism and defaults to one thread for these small batched networks.
 
@@ -91,7 +91,7 @@ limitations without overstating them.
 
 ## Checkpoints
 
-Each training run creates a timestamped subdirectory under `runs/` (or the path specified with `--output-dir`). It contains `settings.json`, `metrics.csv`, `validation.csv`, `validation_scenarios.jsonl`, `elite_model.pt`, and top-player checkpoints under `checkpoints/`. Metrics and the generation checkpoints, including `elite_model.pt`, are saved after fitness ranking and before validation. The elite file is overwritten each generation with that generation's fitness winner; it is not the best-ever model and may not pass validation. Validation records are appended after the entire scenario suite finishes. See the [1.4.0 release notes](releases/1.4.0.md) for exact fields and timing.
+Each training run creates a timestamped subdirectory under `runs/` (or the path specified with `--output-dir`). It contains `settings.json`, `metrics.csv`, `validation.csv`, `validation_scenarios.jsonl`, `elite_model.pt`, and top-player checkpoints under `checkpoints/`. Metrics and the generation checkpoints, including `elite_model.pt`, are saved after fitness ranking and before validation. The elite file is overwritten each generation with that generation's fitness winner; it is not the best-ever model and may not pass validation. Validation records are appended after the entire scenario suite finishes. The [1.4.0 release notes](releases/1.4.0.md#run-directory-and-artifact-formats) describe the original artifact fields and timing; use the [2.0.0 artifact additions](releases/2.0.0.md#commands-and-run-artifacts) and the current telemetry fields below for subsequent changes.
 
 Runs also write `individuals.csv` after fitness ranking and `ga_lineage.jsonl` after reproduction. Disable these two artifacts with `--no-verbose-logs`; `settings.json` records `verbose_logging`. An interrupted rendered run can therefore have an individual row set without a corresponding completed lineage record.
 
@@ -136,18 +136,38 @@ Earlier versions randomized paddle width from 50–120 pixels. Removing that dra
 
 ## Headless learning benchmark
 
-The manually dispatched **Headless benchmark** GitHub Actions workflow trains
-one seeded population on a CPU runner and evaluates each generation's saved
-fitness winner against the same separately seeded scenarios. Open the
-repository's **Actions** tab, choose **Headless benchmark**, select **Run
-workflow**, and enter the run parameters. The evaluation seed must differ from
-the training seed modulo `2**32`. The workflow defaults to five generations,
-20 individuals, and 20 benchmark games per generation; adjust these values for
-the desired evidence and compute budget. Ordinary training validation uses
-two fresh games per generation by default; `validation_games` changes that
-count independently of the fixed-suite `benchmark_games`.
+The local evaluator compares each generation's saved fitness winner against
+the same separately seeded scenarios. First train a finite headless run, then
+evaluate its completed run directory:
 
-Download the `headless-benchmark-...` artifact from the completed workflow run:
+```console
+python -m src.train --population 20 --generations 5 --seed 334
+python -m scripts.benchmark_training --run-dir "runs\<timestamp>" --output-dir benchmark-results --seed 10001 --games 20
+```
+
+Replace `<timestamp>` with the directory printed by training. The output
+directory must not already exist. The evaluator's seed must differ from the
+training seed modulo `2**32`; `--games` defaults to 20 fixed scenarios per
+generation, separately from training's `--validation-games` (default 2 fresh
+scenarios). The helper requires all configured generations in `metrics.csv`
+and `validation.csv` and their compatible elite checkpoints. Missing or
+incomplete inputs fail rather than producing a partial curve.
+
+For a stopped rendered run, use
+[`--rendered-prefix`](#saving-and-assessing-a-rendered-run) instead. Old
+two-output checkpoints need their original code/environment, not this
+version's three-output evaluator.
+
+!!! note "Historical hosted workflow"
+    The manually dispatched **Headless benchmark** GitHub Actions workflow
+    was removed on December 13, 2026 to avoid accidental billing. It cannot
+    currently be launched from the Actions tab. The local evaluator remains
+    supported; this update does not restore hosted training.
+
+Previously downloaded `headless-benchmark-...` artifacts use the following
+layout. For local evaluation, the contents of `results/` are written directly
+to the specified output directory; workflow command/training logs are not
+created by the evaluator.
 
 | Artifact | Contents |
 |---|---|
@@ -170,49 +190,31 @@ suite and a single training seed do not establish generalization or
 training-run variability. The graphs describe performance against this CPU
 opponent only; they do not prove that training improved the AI.
 
-The workflow has finite hosted-runner limits (up to 270 minutes for training,
-45 minutes for evaluation, and 330 minutes for the job). Setup and upload
-also consume the job budget, so these step limits do not guarantee that all
-stages will have their full allowance. Actual runtime
-depends strongly on generation count, population, timing settings and
+Runtime depends strongly on generation count, population, timing settings and
 evaluation games. Increase the evaluation count for stronger evidence, but
-reduce the workload if it exceeds the limits. Training cannot resume from its
-checkpoints. Failed steps retain available files when artifact upload can run;
-a failed, cancelled or timed-out run is not a completed benchmark and may have
-no artifact.
+choose a workload suitable for the machine. Training cannot resume from its
+checkpoints.
 The benchmark writes `complete.json` only after all evaluations and graphs are
 finished; do not treat partial results without it as a completed benchmark.
 
-After changing physics, compare against the earlier cloud settings first:
+For historical configuration comparisons, the earlier cloud settings were:
 200 individuals, 30 generations, training seed `456457`, 25-second
 generations, 2 fresh validation games and 2 benchmark games with seed `2678`,
 using FPS 144, speed 2.5 and 15 steps per frame. The old run took about
 57 minutes for training and 2 minutes 20 seconds for its fixed-suite
-evaluation, excluding setup and upload. Different code means this is an
-apples-to-apples configuration comparison, not a replay of identical
-trajectories. Review the result before attempting the proposed 100-generation,
-100-individual, 30-second run with 3 fresh validation games per generation;
-choose the separate benchmark count explicitly. Its actual runtime is unknown
-and it may exceed the budget; training cannot resume if interrupted.
+evaluation, excluding setup and upload. Reusing these settings with current
+code is a configuration comparison, not a replay of identical trajectories
+or a controlled measurement of one algorithm change.
 
 For a manual reproduction on a compatible machine, check out the recorded
 commit, reconstruct the Python environment using the recorded package versions
 and CPU PyTorch wheel source, and use the commands in `commands.txt`. Training
 creates a new timestamped directory, so update the evaluator's `--run-dir` to
 that new directory and choose an unused `--output-dir`. The paths and `xvfb-run`
-prefix are specific to the Linux workflow; adjust paths or the display setup
-for the machine in use. The standalone evaluator can also be run against an
-already completed headless run:
-
-```console
-python -m scripts.benchmark_training --run-dir runs/<timestamp> --output-dir benchmark-results --seed 10001 --games 20
-```
-
-The output directory must not already exist. The helper requires all configured
-generations in `metrics.csv` and `validation.csv` and their elite checkpoints;
-missing or incomplete inputs fail rather than producing a partial curve.
+prefix are specific to the historical Linux workflow; adjust paths or the
+display setup for the machine in use.
 Provenance records whether tracked files were modified, but it does not preserve
-local modifications. The workflow trains and evaluates the same checkout; for
+local modifications. The historical workflow trained and evaluated the same checkout; for
 an existing run evaluated separately, the recorded revision describes the
 evaluator, not necessarily the training code. Seeds and version records support
 reproduction in a matching environment; exact results are not guaranteed

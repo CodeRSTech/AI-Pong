@@ -73,6 +73,7 @@ nav:
           - Animation pipeline: architecture/animation-pipeline.md
       - Roadmap: ROADMAP.md
       - Releases:
+        - 2.0.0: releases/2.0.0.md
         - 1.4.0: releases/1.4.0.md
   - Guides:
       - Training: training.md

@@ -6,7 +6,7 @@
 
 AI-Pong uses a genetic algorithm to evolve neural networks that play Pong. Each generation evaluates a population in parallel with batched PyTorch inference; Arcade displays the current population's representative game and network.
 
-**Documentation:** [AI-Pong homepage](https://coderstech.github.io/AI-Pong/) | [Read the AI-Pong docs](https://coderstech.github.io/AI-Pong/docs/) | [Release 1.4.0 details](docs/releases/1.4.0.md)
+**Documentation:** [AI-Pong homepage](https://coderstech.github.io/AI-Pong/) | [Read the AI-Pong docs](https://coderstech.github.io/AI-Pong/docs/) | [Release 2.0.0 details](docs/releases/2.0.0.md)
 
 ![AI-Pong demo](assets/demo.gif)
 
@@ -181,15 +181,16 @@ Each run creates a timestamped folder under `runs/` containing settings, per-gen
 The saved elite is overwritten with each generation's fitness winner before
 validation; it is not a best-ever model, guaranteed to meet the validation
 target, or a resumable training checkpoint. Every invocation starts a fresh
-population. See the [1.4.0 release notes](docs/releases/1.4.0.md) for exact
-artifact schemas, CLI defaults, and migration details.
+population. See the [2.0.0 release notes](docs/releases/2.0.0.md) for migration
+details and the [training guide](docs/training.md#checkpoints) for current
+artifact schemas and save timing.
 
-To collect a reproducible learning curve without running on a desktop, start
-the manually dispatched **Headless benchmark** workflow in GitHub Actions. It
-evaluates each generation's elite on a fixed seeded suite and publishes graphs
-and underlying results as a downloadable artifact. See the
-[benchmark guide](docs/training.md#headless-learning-benchmark) for parameters,
-reproduction, and interpretation limits.
+To collect a fixed-suite learning curve, train locally with `python -m
+src.train`, then evaluate a completed compatible run with `python -m
+scripts.benchmark_training`. The hosted **Headless benchmark** workflow was
+removed to avoid accidental billing; local evaluation remains available. See
+the [benchmark guide](docs/training.md#headless-learning-benchmark) for commands,
+required inputs, and interpretation limits.
 The [benchmark findings](docs/benchmark-report.md) describe the first cloud
 run, short checkpoint diagnostics, and potential improvements.
 

@@ -6,6 +6,71 @@ Notable project changes are recorded here. This changelog may not include every 
 
 No unreleased changes.
 
+## 2.0.0 - 2026-12-14
+
+This version records the accumulated changes since 1.4.0, not just the most
+recent commits. See the [2.0.0 release notes](docs/releases/2.0.0.md) for
+migration guidance, current CLI and artifact references, and limitations.
+
+### Breaking changes
+
+- Changed the Python network from `7 -> 8 -> 6 -> 2`, through an intermediate
+  `7 -> 10 -> 8 -> 2`, to `7 -> 10 -> 8 -> 3` with Left/Stay/Right outputs.
+  Older two-output Python checkpoints require retraining; they cannot be
+  converted by renaming files or resuming evolution.
+- Changed `IndividualPlayer.apply_move` to accept three action flags and
+  `EliteValidator` to accept a fixed `paddle_width` instead of
+  `paddle_width_range`.
+- Changed collision response, shallow-trajectory timing, fitness scaling,
+  validation widths, and serve sampling. Historical scores and seeded
+  scenarios are not directly comparable with current runs.
+
+### Added
+
+- A watch-only browser Pong demo, bundled legacy model, deterministic JSON
+  exporter, browser/PyTorch parity coverage, and reduced-motion handling.
+  The browser and exporter still use two outputs, not the current Python model.
+- Per-individual fitness/movement/serve telemetry and GA lineage artifacts,
+  enabled by default; `--no-verbose-logs` disables those additional logs.
+- Geometry-derived serve bounds, reachability estimates and counters, and
+  `--target-unsaveable-rate` (default `0.01`) shared by training and validation.
+- Local fixed-suite checkpoint benchmarking, stopped rendered-run prefix
+  evaluation, checkpoint diagnostics, and evidence/provenance reports.
+- Source-driven network/crossover SVGs, shared crossover masks and labels,
+  deterministic gameplay traces, and Manim scene foundations. A scene-render
+  CLI is not yet delivered.
+- A richer network panel showing signed weights, signal opacity and effective
+  actions; **N** hides/shows it in rendered training and tester playback.
+
+### Changed
+
+- Added per-zone shallow-trajectory fast-forward, up to 5x near horizontal,
+  with normal-time versus physical-step tracking and recorded policy metadata.
+- Made the shutout victory multiplier proportional to the player's score.
+- Fixed validation paddle width to the configured training width (80 pixels
+  by default), rather than randomly sampling 50-120 pixels.
+- Expanded run settings with spawn calibration, fast-forward policy and
+  logging configuration, while retaining fitness-before-validation saves.
+- Reworked the homepage, branding, MkDocs theme/navigation, architecture and
+  development guides, source-generated API reference, and Pages deployment.
+- Separated documentation-only dependencies, updated dependency constraints
+  and CI tooling, and expanded platform-aware regression coverage.
+
+### Fixed
+
+- Replaced asymmetric floor-divided paddle steering with continuous signed
+  steering and separated paddle contacts to prevent repeated overlap hits.
+  The browser simulation received the corresponding physics fixes.
+- Improved documentation deployment, generated-diagram consistency, browser
+  test compatibility, and Windows handling of Bash-only deployment tests.
+
+### Removed
+
+- Removed the hosted **Headless benchmark** workflow to prevent accidental
+  billing. The local evaluator and historical benchmark evidence remain.
+- Removed obsolete embedded animation assets; retained trace capture and scene
+  definitions without claiming a complete animation-rendering pipeline.
+
 ## 1.4.0
 
 See the [1.4.0 release notes](docs/releases/1.4.0.md) for CLI details, artifact

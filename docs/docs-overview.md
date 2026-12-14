@@ -14,7 +14,8 @@ AI-Pong evolves neural networks with a genetic algorithm and uses Pong simulatio
 - [Training](training.md) covers training options, timeouts, population size, and mutation.
 - [Animation pipeline](architecture/animation-pipeline.md) describes the source-driven animation workflow.
 - [Roadmap](ROADMAP.md) records current project direction.
-- [Release notes](releases/1.4.0.md) document the 1.4.0 CLI, saved-run formats, and migration notes.
+- [Release notes](releases/2.0.0.md) explain 2.0.0 compatibility breaks,
+  simulation changes, artifact additions, and migration requirements.
 
 ## Reference
 

@@ -101,3 +101,25 @@ repository's documentation conventions (admonitions, tables, stable heading
 anchors, labeling planned-vs-implemented features honestly). Headings are
 linked to from `README.md` and other docs pages by exact anchor text; update
 every link if you reword or move a heading.
+
+## Changelog and releases
+
+- Update `CHANGELOG.md` under `Unreleased` in the same change as notable
+  features, user-facing behavior/CLI/default changes, fixes, compatibility
+  breaks, or removals. Updating a detailed guide does not replace a changelog
+  entry. Summarize the user impact, not each commit.
+- Routine non-notable work (for example, typo-only edits or tests with no
+  behavior change) may omit an entry; explain the exemption in the PR.
+  Replace "No unreleased changes." when adding the first entry.
+- Do not bump the package version for every change. During an explicitly
+  requested release update, choose the version deliberately, promote
+  Unreleased entries, and synchronize `pyproject.toml`, `CHANGELOG.md`, the
+  new `docs/releases/<version>.md`, `mkdocs.yml` navigation, and current-release
+  links in the README, homepage, and docs landing pages.
+- Call out checkpoint/API incompatibilities and migration steps. Distinguish
+  current Python behavior from the legacy browser model and current tooling
+  from removed workflows. Preserve historical release URLs and content;
+  annotate later changes rather than rewriting history.
+- Check release consistency in the final diff. These instructions and the
+  PR checklist are not CI enforcement, and a version update does not authorize
+  tagging, publishing, committing, or pushing.
