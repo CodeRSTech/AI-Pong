@@ -1,0 +1,98 @@
+{
+  "evaluation_commit": "bb5a47e1284a7c1c401c8b789f6dbba07ddf51bd",
+  "evaluation_tracked_worktree_dirty": false,
+  "training_settings": {
+    "created_at": "2026-12-11T19:05:59.205456+00:00",
+    "seed": 45545,
+    "population_size": 100,
+    "generations": 40,
+    "render": false,
+    "timeout_seconds": 30.0,
+    "fps": 144.0,
+    "speed": 2.5,
+    "steps_per_frame": 15,
+    "fast_forward": {
+      "version": 1,
+      "angle_from_horizontal_degrees": 30,
+      "maximum_multiplier": 5,
+      "mapping": "linear",
+      "scheduler": "fractional_normal_time_per_physical_step"
+    },
+    "output_directory": "benchmark-artifacts/training/20261211T190559.205167",
+    "elite_factor": 0.1,
+    "crossover_rate": 0.4,
+    "mutation_scale": 0.2,
+    "mutation_probability": 0.1,
+    "python_version": "3.12.16",
+    "numpy_version": "2.5.4",
+    "torch_version": "2.15.0+cpu",
+    "torch_device": "cpu",
+    "torch_threads": 1,
+    "sound_enabled": false,
+    "variables": {
+      "WIDTH": 476,
+      "HEIGHT": 500,
+      "FPS": 144,
+      "TIME_OUT": 12,
+      "SPEED": 2.5,
+      "STEPS_PER_FRAME": 15,
+      "PANEL_WIDTH": 640
+    },
+    "validation": {
+      "seed": 45545,
+      "games": 3,
+      "duration_range_seconds": [
+        6.0,
+        18.0
+      ],
+      "paddle_width_range_pixels": [
+        50,
+        120
+      ],
+      "win_rate_target": 0.95,
+      "shutout_rate_target": 0.9
+    }
+  },
+  "evaluation_fast_forward": {
+    "version": 1,
+    "angle_from_horizontal_degrees": 30,
+    "maximum_multiplier": 5,
+    "mapping": "linear",
+    "scheduler": "fractional_normal_time_per_physical_step"
+  },
+  "source_mode": "headless",
+  "configured_generations": 40,
+  "validated_generations": 40,
+  "excluded_unvalidated_generations": 0,
+  "source_completion": "completed",
+  "benchmark_seed": 15456,
+  "benchmark_games": 1,
+  "scenario_generation": 0,
+  "duration_range_seconds": [
+    6.0,
+    18.0
+  ],
+  "paddle_width_range_pixels": [
+    50,
+    120
+  ],
+  "python": "3.12.16 (main, Oct 26 2026, 02:50:49) [GCC 13.3.0]",
+  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "processor": "x86_64",
+  "torch_device": "cpu",
+  "torch_threads": 1,
+  "benchmark_argv": [
+    "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python",
+    "-m",
+    "scripts.benchmark_training",
+    "--run-dir",
+    "benchmark-artifacts/training/20261211T190559.205167",
+    "--output-dir",
+    "benchmark-artifacts/results",
+    "--seed",
+    "15456",
+    "--games",
+    "1"
+  ]
+}

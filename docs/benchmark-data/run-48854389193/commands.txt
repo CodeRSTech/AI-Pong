@@ -1,0 +1,2 @@
+xvfb-run -a python -m src.train --population 100 --generations 40 --seed 45545 --timeout 30 --fps 144 --speed 2.5 --steps-per-frame 15 --torch-threads 1 --validation-games 3 --output-dir benchmark-artifacts/training 
+xvfb-run -a python -m scripts.benchmark_training --run-dir benchmark-artifacts/training/20261211T190559.205167 --output-dir benchmark-artifacts/results --seed 15456 --games 1 

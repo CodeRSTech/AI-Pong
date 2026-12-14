@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420" role="img" aria-labelledby="title description">
+<title id="title">Win rate by generation</title>
+<desc id="description">Generation elite evaluated on the same 1 scenarios per generation.</desc>
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="sans-serif" fill="#222">
+<text x="450.0" y="28" text-anchor="middle" font-size="20">Win rate by generation</text>
+<text x="450.0" y="50" text-anchor="middle" font-size="13">Fixed suite: 1 games per generation</text>
+<path d="M 105 70 V 350 H 870" fill="none" stroke="#333"/>
+<text x="95" y="75" text-anchor="end">1.00</text>
+<text x="95" y="355" text-anchor="end">0.00</text>
+<text x="105" y="374" text-anchor="middle">0</text>
+<text x="870" y="392" text-anchor="middle">39</text>
+<text x="450.0" y="412" text-anchor="middle">Generation</text>
+<text transform="translate(22 210.0) rotate(-90)" text-anchor="middle">Win rate</text>
+<polyline points="105.00,350.00 124.62,350.00 144.23,350.00 163.85,350.00 183.46,350.00 203.08,350.00 222.69,350.00 242.31,350.00 261.92,350.00 281.54,350.00 301.15,350.00 320.77,350.00 340.38,350.00 360.00,350.00 379.62,350.00 399.23,350.00 418.85,350.00 438.46,70.00 458.08,70.00 477.69,70.00 497.31,70.00 516.92,70.00 536.54,70.00 556.15,70.00 575.77,70.00 595.38,70.00 615.00,70.00 634.62,70.00 654.23,70.00 673.85,70.00 693.46,70.00 713.08,70.00 732.69,70.00 752.31,70.00 771.92,70.00 791.54,70.00 811.15,70.00 830.77,70.00 850.38,70.00 870.00,70.00" fill="none" stroke="#087f8c" stroke-width="2"/>
+<circle cx="105.00" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="124.62" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="144.23" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="163.85" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="183.46" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="203.08" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="222.69" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="242.31" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="261.92" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="281.54" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="301.15" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="320.77" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="340.38" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="360.00" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="379.62" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="399.23" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="418.85" cy="350.00" r="4" fill="#087f8c"/>
+<circle cx="438.46" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="458.08" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="477.69" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="497.31" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="516.92" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="536.54" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="556.15" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="575.77" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="595.38" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="615.00" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="634.62" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="654.23" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="673.85" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="693.46" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="713.08" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="732.69" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="752.31" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="771.92" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="791.54" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="811.15" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="830.77" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="850.38" cy="70.00" r="4" fill="#087f8c"/>
+<circle cx="870.00" cy="70.00" r="4" fill="#087f8c"/>
+</g></svg>

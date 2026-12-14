@@ -1,0 +1,9 @@
+Source: completed headless run
+Configured generations: 40
+Fully validated generations evaluated: 40
+Unvalidated metrics generations excluded: 0
+Fixed evaluation suite: 1 games per generation; seed 15456
+Generation 0: 0 wins, 1 losses, 0 ties
+Generation 39: 1 wins, 0 losses, 0 ties
+Each generation is a fitness winner, not necessarily a best-ever model.
+A fixed suite and one training seed do not establish reliability or generalization.
