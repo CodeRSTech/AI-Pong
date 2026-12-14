@@ -29,7 +29,7 @@ from src.components.colors import (
 )
 from src.components.playzone import PlayZone
 from src.ga.network import BatchedPopulationBrain
-from src.ga.player import ACTION_LABELS, OBSERVATION_LABELS
+from src.ga.player import ACTION_LABELS, OBSERVATION_LABELS, effective_action
 from src.utils import logger
 from src.variables import VARIABLES, validate_paddle_width
 
@@ -42,7 +42,7 @@ class _PongWindow(arcade.Window):
     network_node_radius = 11
     network_panel_margin_x = 105
     network_panel_margin_y = 60
-    network_fallback_architecture = [7, 10, 8, 2]
+    network_fallback_architecture = [7, 10, 8, 3]
     network_input_labels = OBSERVATION_LABELS
     network_output_labels = ACTION_LABELS
 
@@ -370,8 +370,8 @@ class _PongWindow(arcade.Window):
         if net and getattr(net, "last_output_binary", None) is not None:
             try:
                 lob = net.last_output_binary
-                if lob.ndim == 2 and lob.shape[0] >= 1:
-                    active_out_idx = int(lob[0].argmax())
+                if lob.ndim == 2 and lob.shape[0] >= 1 and lob.shape[1] == len(ACTION_LABELS):
+                    active_out_idx = effective_action(*(bool(value) for value in lob[0]))
             except Exception:
                 logger.opt(exception=True).error("ERROR:\n"
                                                  "Unknown error while reading `last_output_binary` of Neural Network.\n"
@@ -580,7 +580,7 @@ class Game:
         outputs = self.batched_brain.predict_batch(self._batch_inputs[:len(indices)], selected)
         for row, index in enumerate(indices):
             zone = self.zones[index]
-            zone.ai_player.apply_move(zone, bool(outputs[row][0]), bool(outputs[row][1]))
+            zone.ai_player.apply_move(zone, *(bool(value) for value in outputs[row]))
             zone.update()
             zone.physical_steps += 1
 
@@ -691,15 +691,15 @@ class Game:
         player = self.get_display_player()
         if player is None:
             # Safe fallback so UI can still render something
-            return [5, 6, 4, 2]
+            return _PongWindow.network_fallback_architecture[:]
 
         net = getattr(player, "neural_net", None)
         if net is None or not hasattr(net, "layers"):
-            return [5, 6, 4, 2]
+            return _PongWindow.network_fallback_architecture[:]
 
         if len(net.layers) == 0:
             # Net not built yet (lazy or failed init) — draw default scaffold
-            return [5, 6, 4, 2]
+            return _PongWindow.network_fallback_architecture[:]
 
         first_linear = net.layers[0][0]
         architecture = [first_linear.in_features]

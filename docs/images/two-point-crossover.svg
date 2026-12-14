@@ -61,11 +61,13 @@
 <text x="982.0" y="211" text-anchor="middle" class="caption">16</text>
 <rect x="1006" y="190" width="48" height="32" fill="#123b3b" stroke="#00ffff" stroke-width="1.2"/>
 <text x="1030.0" y="211" text-anchor="middle" class="caption">17</text>
-<text x="1102.0" y="178" text-anchor="middle" class="caption">Output neurons</text>
+<text x="1126.0" y="178" text-anchor="middle" class="caption">Output neurons</text>
 <rect x="1054" y="190" width="48" height="32" fill="#123b3b" stroke="#00ffff" stroke-width="1.2"/>
 <text x="1078.0" y="211" text-anchor="middle" class="caption">18</text>
 <rect x="1102" y="190" width="48" height="32" fill="#123b3b" stroke="#00ffff" stroke-width="1.2"/>
 <text x="1126.0" y="211" text-anchor="middle" class="caption">19</text>
+<rect x="1150" y="190" width="48" height="32" fill="#123b3b" stroke="#00ffff" stroke-width="1.2"/>
+<text x="1174.0" y="211" text-anchor="middle" class="caption">20</text>
 <line x1="382" y1="185" x2="382" y2="229" stroke="#ff00ff" stroke-width="2.5" stroke-dasharray="5 4"/>
 <text x="382" y="243" text-anchor="middle" class="caption" fill="#ff00ff">cut 1</text>
 <line x1="958" y1="185" x2="958" y2="229" stroke="#ff00ff" stroke-width="2.5" stroke-dasharray="5 4"/>
@@ -220,22 +222,30 @@
 <line x1="465" y1="489.5" x2="680" y2="430.9" class="edge" stroke="#00ff66"/>
 <line x1="465" y1="489.5" x2="680" y2="460.2" class="edge" stroke="#00ff66"/>
 <line x1="465" y1="489.5" x2="680" y2="489.5" class="edge" stroke="#00ff66"/>
-<line x1="700" y1="284.5" x2="915" y2="372.4" class="edge" stroke="#00ff66"/>
-<line x1="700" y1="284.5" x2="915" y2="401.6" class="edge" stroke="#00ff66"/>
-<line x1="700" y1="313.8" x2="915" y2="372.4" class="edge" stroke="#00ff66"/>
-<line x1="700" y1="313.8" x2="915" y2="401.6" class="edge" stroke="#00ff66"/>
-<line x1="700" y1="343.1" x2="915" y2="372.4" class="edge" stroke="#00ff66"/>
-<line x1="700" y1="343.1" x2="915" y2="401.6" class="edge" stroke="#00ff66"/>
-<line x1="700" y1="372.4" x2="915" y2="372.4" class="edge" stroke="#00ff66"/>
-<line x1="700" y1="372.4" x2="915" y2="401.6" class="edge" stroke="#00ff66"/>
-<line x1="700" y1="401.6" x2="915" y2="372.4" class="edge" stroke="#00ff66"/>
-<line x1="700" y1="401.6" x2="915" y2="401.6" class="edge" stroke="#00ff66"/>
-<line x1="700" y1="430.9" x2="915" y2="372.4" class="edge" stroke="#00ff66"/>
-<line x1="700" y1="430.9" x2="915" y2="401.6" class="edge" stroke="#00ff66"/>
-<line x1="700" y1="460.2" x2="915" y2="372.4" class="edge" stroke="#00ffff"/>
-<line x1="700" y1="460.2" x2="915" y2="401.6" class="edge" stroke="#00ffff"/>
-<line x1="700" y1="489.5" x2="915" y2="372.4" class="edge" stroke="#00ffff"/>
-<line x1="700" y1="489.5" x2="915" y2="401.6" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="284.5" x2="915" y2="357.7" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="284.5" x2="915" y2="387.0" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="284.5" x2="915" y2="416.3" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="313.8" x2="915" y2="357.7" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="313.8" x2="915" y2="387.0" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="313.8" x2="915" y2="416.3" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="343.1" x2="915" y2="357.7" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="343.1" x2="915" y2="387.0" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="343.1" x2="915" y2="416.3" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="372.4" x2="915" y2="357.7" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="372.4" x2="915" y2="387.0" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="372.4" x2="915" y2="416.3" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="401.6" x2="915" y2="357.7" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="401.6" x2="915" y2="387.0" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="401.6" x2="915" y2="416.3" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="430.9" x2="915" y2="357.7" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="430.9" x2="915" y2="387.0" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="430.9" x2="915" y2="416.3" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="460.2" x2="915" y2="357.7" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="460.2" x2="915" y2="387.0" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="460.2" x2="915" y2="416.3" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="489.5" x2="915" y2="357.7" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="489.5" x2="915" y2="387.0" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="489.5" x2="915" y2="416.3" class="edge" stroke="#00ffff"/>
 <text x="220" y="272" text-anchor="middle" class="caption">Inputs · 7</text>
 <circle cx="220" cy="299.1" r="10" fill="#27272a" stroke="#71717a" class="node"/>
 <circle cx="220" cy="328.4" r="10" fill="#27272a" stroke="#71717a" class="node"/>
@@ -264,9 +274,10 @@
 <circle cx="690" cy="430.9" r="10" fill="#12351f" stroke="#00ff66" class="node"/>
 <circle cx="690" cy="460.2" r="10" fill="#123b3b" stroke="#00ffff" class="node"/>
 <circle cx="690" cy="489.5" r="10" fill="#123b3b" stroke="#00ffff" class="node"/>
-<text x="925" y="272" text-anchor="middle" class="caption">Output actions · 2</text>
-<circle cx="925" cy="372.4" r="10" fill="#123b3b" stroke="#00ffff" class="node"/>
-<circle cx="925" cy="401.6" r="10" fill="#123b3b" stroke="#00ffff" class="node"/>
+<text x="925" y="272" text-anchor="middle" class="caption">Output actions · 3</text>
+<circle cx="925" cy="357.7" r="10" fill="#123b3b" stroke="#00ffff" class="node"/>
+<circle cx="925" cy="387.0" r="10" fill="#123b3b" stroke="#00ffff" class="node"/>
+<circle cx="925" cy="416.3" r="10" fill="#123b3b" stroke="#00ffff" class="node"/>
 <text x="55" y="562" class="heading">Child B</text>
 <text x="55" y="583" class="caption">reciprocal interval</text>
 <text x="430.0" y="603" text-anchor="middle" class="caption">Hidden 1 neurons</text>
@@ -307,11 +318,13 @@
 <text x="982.0" y="636" text-anchor="middle" class="caption">16</text>
 <rect x="1006" y="615" width="48" height="32" fill="#12351f" stroke="#00ff66" stroke-width="1.2"/>
 <text x="1030.0" y="636" text-anchor="middle" class="caption">17</text>
-<text x="1102.0" y="603" text-anchor="middle" class="caption">Output neurons</text>
+<text x="1126.0" y="603" text-anchor="middle" class="caption">Output neurons</text>
 <rect x="1054" y="615" width="48" height="32" fill="#12351f" stroke="#00ff66" stroke-width="1.2"/>
 <text x="1078.0" y="636" text-anchor="middle" class="caption">18</text>
 <rect x="1102" y="615" width="48" height="32" fill="#12351f" stroke="#00ff66" stroke-width="1.2"/>
 <text x="1126.0" y="636" text-anchor="middle" class="caption">19</text>
+<rect x="1150" y="615" width="48" height="32" fill="#12351f" stroke="#00ff66" stroke-width="1.2"/>
+<text x="1174.0" y="636" text-anchor="middle" class="caption">20</text>
 <line x1="382" y1="610" x2="382" y2="654" stroke="#ff00ff" stroke-width="2.5" stroke-dasharray="5 4"/>
 <text x="382" y="668" text-anchor="middle" class="caption" fill="#ff00ff">cut 1</text>
 <line x1="958" y1="610" x2="958" y2="654" stroke="#ff00ff" stroke-width="2.5" stroke-dasharray="5 4"/>
@@ -466,22 +479,30 @@
 <line x1="465" y1="914.5" x2="680" y2="855.9" class="edge" stroke="#00ffff"/>
 <line x1="465" y1="914.5" x2="680" y2="885.2" class="edge" stroke="#00ffff"/>
 <line x1="465" y1="914.5" x2="680" y2="914.5" class="edge" stroke="#00ffff"/>
-<line x1="700" y1="709.5" x2="915" y2="797.4" class="edge" stroke="#00ffff"/>
-<line x1="700" y1="709.5" x2="915" y2="826.6" class="edge" stroke="#00ffff"/>
-<line x1="700" y1="738.8" x2="915" y2="797.4" class="edge" stroke="#00ffff"/>
-<line x1="700" y1="738.8" x2="915" y2="826.6" class="edge" stroke="#00ffff"/>
-<line x1="700" y1="768.1" x2="915" y2="797.4" class="edge" stroke="#00ffff"/>
-<line x1="700" y1="768.1" x2="915" y2="826.6" class="edge" stroke="#00ffff"/>
-<line x1="700" y1="797.4" x2="915" y2="797.4" class="edge" stroke="#00ffff"/>
-<line x1="700" y1="797.4" x2="915" y2="826.6" class="edge" stroke="#00ffff"/>
-<line x1="700" y1="826.6" x2="915" y2="797.4" class="edge" stroke="#00ffff"/>
-<line x1="700" y1="826.6" x2="915" y2="826.6" class="edge" stroke="#00ffff"/>
-<line x1="700" y1="855.9" x2="915" y2="797.4" class="edge" stroke="#00ffff"/>
-<line x1="700" y1="855.9" x2="915" y2="826.6" class="edge" stroke="#00ffff"/>
-<line x1="700" y1="885.2" x2="915" y2="797.4" class="edge" stroke="#00ff66"/>
-<line x1="700" y1="885.2" x2="915" y2="826.6" class="edge" stroke="#00ff66"/>
-<line x1="700" y1="914.5" x2="915" y2="797.4" class="edge" stroke="#00ff66"/>
-<line x1="700" y1="914.5" x2="915" y2="826.6" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="709.5" x2="915" y2="782.7" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="709.5" x2="915" y2="812.0" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="709.5" x2="915" y2="841.3" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="738.8" x2="915" y2="782.7" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="738.8" x2="915" y2="812.0" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="738.8" x2="915" y2="841.3" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="768.1" x2="915" y2="782.7" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="768.1" x2="915" y2="812.0" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="768.1" x2="915" y2="841.3" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="797.4" x2="915" y2="782.7" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="797.4" x2="915" y2="812.0" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="797.4" x2="915" y2="841.3" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="826.6" x2="915" y2="782.7" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="826.6" x2="915" y2="812.0" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="826.6" x2="915" y2="841.3" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="855.9" x2="915" y2="782.7" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="855.9" x2="915" y2="812.0" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="855.9" x2="915" y2="841.3" class="edge" stroke="#00ffff"/>
+<line x1="700" y1="885.2" x2="915" y2="782.7" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="885.2" x2="915" y2="812.0" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="885.2" x2="915" y2="841.3" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="914.5" x2="915" y2="782.7" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="914.5" x2="915" y2="812.0" class="edge" stroke="#00ff66"/>
+<line x1="700" y1="914.5" x2="915" y2="841.3" class="edge" stroke="#00ff66"/>
 <text x="220" y="697" text-anchor="middle" class="caption">Inputs · 7</text>
 <circle cx="220" cy="724.1" r="10" fill="#27272a" stroke="#71717a" class="node"/>
 <circle cx="220" cy="753.4" r="10" fill="#27272a" stroke="#71717a" class="node"/>
@@ -510,9 +531,10 @@
 <circle cx="690" cy="855.9" r="10" fill="#123b3b" stroke="#00ffff" class="node"/>
 <circle cx="690" cy="885.2" r="10" fill="#12351f" stroke="#00ff66" class="node"/>
 <circle cx="690" cy="914.5" r="10" fill="#12351f" stroke="#00ff66" class="node"/>
-<text x="925" y="697" text-anchor="middle" class="caption">Output actions · 2</text>
-<circle cx="925" cy="797.4" r="10" fill="#12351f" stroke="#00ff66" class="node"/>
-<circle cx="925" cy="826.6" r="10" fill="#12351f" stroke="#00ff66" class="node"/>
+<text x="925" y="697" text-anchor="middle" class="caption">Output actions · 3</text>
+<circle cx="925" cy="782.7" r="10" fill="#12351f" stroke="#00ff66" class="node"/>
+<circle cx="925" cy="812.0" r="10" fill="#12351f" stroke="#00ff66" class="node"/>
+<circle cx="925" cy="841.3" r="10" fill="#12351f" stroke="#00ff66" class="node"/>
 <circle cx="1212" cy="276" r="9" fill="#123b3b" stroke="#00ffff" class="node"/>
 <text x="1230" y="281" class="caption">Parent A parameters</text>
 <circle cx="1212" cy="310" r="9" fill="#12351f" stroke="#00ff66" class="node"/>

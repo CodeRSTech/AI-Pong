@@ -6,6 +6,7 @@ import pytest
 import torch
 
 from scripts.export_web_model import LAYER_SPECS, export_model, main
+from src.ga.player import IndividualPlayer
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,3 +61,10 @@ def test_cli_creates_output_directory(tmp_path):
     output = tmp_path / "nested/model.json"
     assert main(["--checkpoint", str(CHECKPOINT), "--output", str(output)]) == 0
     assert output.is_file()
+
+
+def test_export_rejects_new_three_output_checkpoint(tmp_path):
+    checkpoint = tmp_path / "new.pt"
+    IndividualPlayer().neural_net.save_weights(str(checkpoint))
+    with pytest.raises(ValueError, match="legacy browser demo does not support three-output"):
+        export_model(checkpoint, tmp_path / "model.json")

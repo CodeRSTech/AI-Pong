@@ -113,6 +113,17 @@ class NeuralNet(nn.Module):
         Load model weights from file.
         """
         state = torch.load(path, map_location=DEVICE)
+        if (
+            isinstance(state, dict)
+            and isinstance(state.get("layers.2.0.weight"), torch.Tensor)
+            and tuple(state["layers.2.0.weight"].shape) == (2, 8)
+            and len(self.layers) == 3
+            and self.layers[-1][0].out_features == 3
+        ):
+            raise RuntimeError(
+                "This checkpoint uses the legacy two-output network and is incompatible with "
+                "Left/Stay/Right. Retrain a three-output model."
+            )
         self.load_state_dict(state)
         self.to(DEVICE)
         self.eval()

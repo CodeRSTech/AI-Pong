@@ -5,13 +5,16 @@ network controls the green/right paddle against the CPU's cyan/left paddle.
 It does **not** train, mutate, or select a population, and the checkpoint's
 performance is not a guarantee of reliability.
 
-The browser uses the Python game's seven normalized observations, tanh/ReLU/
-sigmoid layers, and two actions thresholded strictly above 0.5. Both active
+The browser temporarily retains the legacy **7 → 10 → 8 → 2** model, rather
+than the current three-output Python model. It uses seven normalized observations,
+tanh/ReLU/sigmoid layers, and two actions thresholded strictly above 0.5. Both active
 actions cancel each other; neither active action leaves the paddle still.
 Simulation uses the original 476 x 500 coordinates and is rotated only for
 display in the existing CSS court.
 
 ## Export a new checkpoint
+
+This exporter currently supports legacy browser checkpoints only.
 
 From the repository root, with the project's Python dependencies installed:
 
@@ -19,56 +22,19 @@ From the repository root, with the project's Python dependencies installed:
 python -m scripts.export_web_model --checkpoint assets/model.pt --output assets/model.json
 ```
 
-After replacing `assets/model.pt`, rerun this command and include both the
-checkpoint and the generated JSON in your change. For a checkpoint elsewhere:
-
-```bash
-python -m scripts.export_web_model --checkpoint src/elite_model.pt --output assets/model.json
-```
-
 The exporter loads on CPU using PyTorch's `weights_only=True`. It accepts only
-the current state dict's six finite float32 tensors with the 7 -> 10 -> 8 -> 2
-shapes. Full pickled models, other architectures, and invalid weights fail
-explicitly. Activations are specified by the current architecture, not stored
-in the `.pt` file; changing them requires updating the exporter and browser
-implementation together.
+the legacy state dict's six finite float32 tensors with the 7 -> 10 -> 8 -> 2
+shapes. Current three-output Python training checkpoints cannot be exported or
+used by the browser until its inference and action handling are updated.
+Full pickled models, other architectures, and invalid weights fail explicitly.
+The tests verify the committed `.pt` and JSON weights agree; browser parity
+tests skip if no supported browser is available. Preserve both assets together.
 
 ### Promote a selected training checkpoint
 
-After inspecting the run's results, explicitly select a
-`runs\<timestamp>\checkpoints\p0gen<N>.pt` file. Checkpoint numbering starts
-at zero. Do not select `elite_model.pt` merely because it is the latest:
-it is the latest generation's fitness winner, not a best-ever model.
-Validate the selected checkpoint to a **new temporary JSON path** first, then
-copy the exact checkpoint bytes to `assets\model.pt` and regenerate the JSON:
-
-```powershell
-$checkpoint = "runs\<timestamp>\checkpoints\p0gen<N>.pt"
-$selectedHash = (Get-FileHash -LiteralPath $checkpoint -Algorithm SHA256).Hash.ToLowerInvariant()
-python -m scripts.export_web_model --checkpoint $checkpoint --output "runs\selected-model-check.json"
-if ($LASTEXITCODE -ne 0) { throw "Checkpoint validation failed" }
-if ((Get-Content "runs\selected-model-check.json" -Raw | ConvertFrom-Json).checkpoint_sha256 -ne $selectedHash) {
-    throw "Checkpoint changed while validating"
-}
-Copy-Item -LiteralPath $checkpoint -Destination "assets\model.pt" -ErrorAction Stop
-if ((Get-FileHash -LiteralPath "assets\model.pt" -Algorithm SHA256).Hash.ToLowerInvariant() -ne $selectedHash) {
-    throw "Copied checkpoint differs from selection; do not publish"
-}
-python -m scripts.export_web_model --checkpoint "assets\model.pt" --output "assets\model.json"
-if ($LASTEXITCODE -ne 0) { throw "Model export failed; do not publish mismatched assets" }
-if ((Get-Content "assets\model.json" -Raw | ConvertFrom-Json).checkpoint_sha256 -ne $selectedHash) {
-    throw "JSON does not match the selected checkpoint; do not publish"
-}
-python -m pytest tests\test_web_model.py tests\test_web_demo.py
-if ($LASTEXITCODE -ne 0) { throw "Model tests failed; do not publish" }
-```
-
-The exporter prints the SHA-256; it must match both the selected checkpoint
-and the JSON's `checkpoint_sha256`. The tests verify the committed `.pt` and
-JSON weights agree; browser parity tests skip if no supported browser is
-available. Review and include both changed assets together. Once the changes
-are merged to `main`, the Pages workflow publishes `assets/model.json`; no
-automatic model selection or publishing occurs during training.
+Promotion of new Python checkpoints is deferred until the browser and exporter
+support the three-output architecture. Do not overwrite the bundled legacy
+assets with a current training checkpoint.
 
 JSON version 1 contains architecture, layer weights/biases/activations, and the
 source checkpoint's SHA-256 hash. Export is deterministic and does not round

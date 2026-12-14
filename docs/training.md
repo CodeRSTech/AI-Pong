@@ -79,7 +79,8 @@ run remains rendered: its gameplay steps use frame deltas and may differ with
 display timing or system load. Even identical settings and seeds do not make a
 rendered training run equivalent to a cloud headless run. For a manually
 selected generation, use `checkpoints\p0gen<N>.pt` rather than assuming
-`elite_model.pt` is the best model; see [homepage export](web-demo.md#export-a-new-checkpoint).
+`elite_model.pt` is the best model. The [homepage demo](web-demo.md) currently
+uses a legacy two-output model and cannot export these new checkpoints.
 The [benchmark findings](benchmark-report.md) show how to explain results and
 limitations without overstating them.
 

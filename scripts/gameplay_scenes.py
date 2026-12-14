@@ -31,6 +31,7 @@ from scripts.animation_theme import (
     text,
 )
 from scripts.gameplay_trace import load_trace
+from src.ga.player import ACTION_LABELS, effective_action
 
 
 FORMULAS = (
@@ -304,17 +305,16 @@ class ObservationNetworkActionsScene(Scene):
         ).arrange([1, 0, 0], buff=0.24).move_to([0, -1.95, 0])
         self.play(FadeIn(legend))
         outputs = record["activations"][-1]
-        left, right = record["actions"]
-        action = "no movement" if left == right else "move left" if left else "move right"
+        left, stay, right = record["actions"]
+        action = ACTION_LABELS[effective_action(left, stay, right)]
         output_line = callout(
-            f"SIGMOID > 0.5  Left={outputs[0]:.3f} -> {left}   "
-            f"Right={outputs[1]:.3f} -> {right}   |   {action}",
+            f"SIGMOID > 0.5  L={outputs[0]:.2f}/{left}  "
+            f"S={outputs[1]:.2f}/{stay}  R={outputs[2]:.2f}/{right}  |  {action}",
             15,
         ).move_to([0, -2.48, 0])
         self.play(FadeIn(output_line))
         rules = text(
-            "RULE REFERENCE   Left/Right: 00 -> hold  |  10 -> left  |  "
-            "01 -> right  |  11 -> hold",
+            "RULE REFERENCE   Stay overrides; otherwise only one direction moves",
             11,
             COLORS["muted"],
         ).move_to([0, -3.12, 0])
@@ -356,7 +356,7 @@ class ActionsExecutionScene(Scene):
         width = trace["metadata"]["court"]["width"]
         displacement = record["events"]["ai_paddle_displacement"]
         details = [
-            ("MODEL OUTPUT", f"Left={record['actions'][0]}  Right={record['actions'][1]}"),
+            ("MODEL OUTPUT", f"Left={record['actions'][0]}  Stay={record['actions'][1]}  Right={record['actions'][2]}"),
             ("OBSERVED MOVE", f"AI center x: {paddle['x']:.2f} -> {record['post_state']['ai_paddle']['x']:.2f}"),
             ("DISPLACEMENT", f"{displacement:+.2f} px (measured from states)"),
             ("MOVEMENT RULE", f"max(2, speed) = {max(2.0, speed):.2f} px / step"),
@@ -398,8 +398,7 @@ class ActionsExecutionScene(Scene):
                     run_time=0.45,
                 )
             displacement = current["events"]["ai_paddle_displacement"]
-            left, right = current["actions"]
-            action = "NO MOTION" if left == right or displacement == 0 else (
+            action = "NO MOTION" if displacement == 0 else (
                 "LEFT" if displacement < 0 else "RIGHT"
             )
             events = current["events"]

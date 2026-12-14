@@ -25,6 +25,10 @@ the documentation renders without running the generator during site builds.
 The capture command requires a specific checkpoint; it never selects the
 latest file from `runs/` and does not change training or physics:
 
+Use a newly trained three-output checkpoint. Legacy two-output checkpoints and
+v1 gameplay traces cannot be used with the current scenes; recapture a v2
+trace after retraining. Existing rendered clips may show the historical model.
+
 ```powershell
 python -m scripts.capture_gameplay_trace --checkpoint D:\models\selected-generation.pt --seed 42 --steps 90 --output D:\animation-work\gameplay-trace.json
 ```

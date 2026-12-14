@@ -12,6 +12,7 @@ from scripts.gameplay_trace import (
     validate_trace,
     write_trace,
 )
+from scripts.diagnose_checkpoints import diagnose
 from src.ga.player import IndividualPlayer
 
 
@@ -66,7 +67,7 @@ def test_long_trace_keeps_wall_events_as_python_booleans(tmp_path):
 def test_trace_records_live_activations_actions_and_game_step_states(tmp_path):
     trace = capture_trace(_checkpoint(tmp_path / "fixed.pt"), seed=9, steps=8)
 
-    assert trace["model"]["layer_sizes"] == [7, 10, 8, 2]
+    assert trace["model"]["layer_sizes"] == [7, 10, 8, 3]
     assert len(trace["model"]["parameters"]) == 3
     for index, decision in enumerate(trace["decisions"]):
         assert decision["index"] == index
@@ -119,6 +120,28 @@ def test_trace_file_round_trip_and_corruption_are_checked(tmp_path):
     del malformed["decisions"][0]["post_state"]["ball"]["vx"]
     with pytest.raises(ValueError, match="ball is incomplete"):
         validate_trace(malformed)
+
+
+def test_legacy_trace_requires_recapture():
+    with pytest.raises(ValueError, match="Legacy.*recapture"):
+        validate_trace({"schema": "ai-pong-gameplay-trace-v1"})
+
+
+def test_capture_and_diagnostics_report_stay_override(tmp_path):
+    player = IndividualPlayer()
+    with torch.no_grad():
+        for parameter in player.neural_net.parameters():
+            parameter.zero_()
+        player.neural_net.layers[-1][0].bias.copy_(torch.tensor([1.0, 1.0, -1.0]))
+    checkpoint = tmp_path / "stay.pt"
+    player.neural_net.save_weights(str(checkpoint))
+
+    trace = capture_trace(checkpoint, seed=3, steps=3)
+    assert all(record["actions"] == [True, True, False] for record in trace["decisions"])
+    assert all(record["events"]["ai_paddle_displacement"] == 0 for record in trace["decisions"])
+    result = diagnose([checkpoint], [3], 3)
+    assert result["schema"] == "ai-pong-checkpoint-diagnostics-v2"
+    assert result["runs"][0]["actions"] == {"left": 0, "stay": 3, "right": 0}
 
 
 @pytest.mark.parametrize(

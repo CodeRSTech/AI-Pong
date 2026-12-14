@@ -1,4 +1,4 @@
-"""Export the current Pong state dict for dependency-free browser inference."""
+"""Export a legacy two-output Pong state dict for browser inference."""
 
 import argparse
 import hashlib
@@ -19,7 +19,7 @@ def export_model(checkpoint: Path, output: Path) -> dict:
         for parameter in ("weight", "bias")
     }
     if not isinstance(state, dict) or set(state) != expected:
-        raise ValueError("Checkpoint must contain exactly the current 7 -> 10 -> 8 -> 2 state dict.")
+        raise ValueError("The legacy browser demo requires a 7 -> 10 -> 8 -> 2 state dict.")
 
     layers = []
     for index, (inputs, outputs, activation) in enumerate(LAYER_SPECS):
@@ -33,7 +33,10 @@ def export_model(checkpoint: Path, output: Path) -> dict:
                 or tensor.dtype != torch.float32
                 or not torch.isfinite(tensor).all()
             ):
-                raise ValueError(f"{key} must be a finite float32 tensor of shape {shape}.")
+                raise ValueError(
+                    f"{key} must be a finite float32 tensor of shape {shape}; "
+                    "the legacy browser demo does not support three-output checkpoints."
+                )
             tensors[parameter] = tensor.tolist()
         layers.append({"activation": activation, **tensors})
 

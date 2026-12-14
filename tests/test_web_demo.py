@@ -14,10 +14,22 @@ import torch
 from src.components.geometry import Vec2
 from src.components.playzone import PlayZone
 from src.ga.player import IndividualPlayer
+from src.ga.network import NeuralNet
 from src.game import Game
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def legacy_player():
+    player = IndividualPlayer()
+    net = NeuralNet()
+    net.add_layer(7, 10, "tanh")
+    net.add_layer(10, 8, "relu")
+    net.add_layer(8, 2, "binary")
+    net.load_state_dict(torch.load(ROOT / "assets/model.pt", map_location="cpu", weights_only=True))
+    player.neural_net = net
+    return player
 
 
 @pytest.fixture
@@ -142,8 +154,7 @@ def snapshot(zone):
 
 
 def test_browser_inference_and_physics_match_python(browser, web_site):
-    player = IndividualPlayer()
-    player.neural_net.load_state_dict(torch.load(ROOT / "assets/model.pt", map_location="cpu", weights_only=True))
+    player = legacy_player()
     observations = np.random.default_rng(14).uniform(-1, 1, (64, 7)).tolist()
     observations.extend([[0.0] * 7, [1.0] * 7, [-1.0] * 7])
     with torch.no_grad():
@@ -170,7 +181,7 @@ def test_browser_inference_and_physics_match_python(browser, web_site):
         before = snapshot(zone)
         observed = player.look(zone).tolist()
         actions = player.think(observed)[0]
-        player.apply_move(zone, bool(actions[0]), bool(actions[1]))
+        player.apply_move(zone, bool(actions[0]), False, bool(actions[1]))
         zone.update()
         scenarios.append({"before": before, "observed": observed, "after": snapshot(zone)})
 
@@ -230,9 +241,17 @@ def test_browser_inference_and_physics_match_python(browser, web_site):
 
 
 def test_browser_fast_forward_matches_python_through_collisions(browser, web_site):
-    player = IndividualPlayer()
-    player.neural_net.load_state_dict(torch.load(ROOT / "assets/model.pt", map_location="cpu", weights_only=True))
+    player = legacy_player()
     game = Game([player], timeout=-1)
+    game._ensure_brain()
+    legacy_brain = game.batched_brain
+
+    class LegacyBrainAdapter:
+        def predict_batch(self, inputs, indices=None):
+            output = legacy_brain.predict_batch(inputs, indices)
+            return np.column_stack((output[:, 0], np.zeros(len(output), dtype=bool), output[:, 1]))
+
+    game.batched_brain = LegacyBrainAdapter()
     zone = game.zones[0]
     zone.ball.center = (469, 487)
     zone.ball.speed = Vec2(5, 0.1)

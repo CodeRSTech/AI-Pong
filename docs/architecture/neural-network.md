@@ -1,11 +1,18 @@
 # Neural network
 
-Each `IndividualPlayer` uses a fully connected **7 → 10 → 8 → 2** network:
-seven input values, hidden layers of ten and eight neurons, and two action
+Each `IndividualPlayer` uses a fully connected **7 → 10 → 8 → 3** network:
+seven input values, hidden layers of ten and eight neurons, and three action
 outputs. The inputs are normalized ball-to-paddle distances, paddle and ball
 positions, and the ball's normalized horizontal and vertical velocity. The
 hidden layers use `tanh` and ReLU; the output layer uses sigmoid. Outputs
-above 0.5 activate the corresponding **Left** or **Right** action.
+above 0.5 independently activate **Left**, **Stay**, and **Right**, in that
+order. Stay overrides both directions. Otherwise, exactly one active direction
+moves the paddle; both or neither leave it still. The network panel highlights
+the effective action, including Stay when directions conflict or are absent.
+
+Older two-output Python checkpoints are incompatible and must be retrained.
+The [homepage browser demo](../web-demo.md) temporarily retains its legacy
+two-output model and action rules.
 
 ![The current network topology, input labels, layer sizes, and activations.](../images/neural-network.svg)
 
@@ -16,8 +23,8 @@ negative values are pink/coral, and zero is neutral; cyan/green remain portfolio
 accents and crossover donor colors, not activation signs. It displays the computed
 activations and applies the sigmoid output threshold to obtain a paddle
 action. This is a freshly initialized network with seed `334`, **not a trained
-elite or a gameplay performance demonstration**. Both active outputs, or
-neither active output, result in no movement.
+elite or a gameplay performance demonstration**. Previously rendered clips
+may show the historical two-output architecture.
 
 The model is implemented with PyTorch's `nn.Linear` layers.
 `BatchedPopulationBrain` stacks the individuals' weights and
@@ -46,7 +53,7 @@ JSON file and one explicitly selected decision index:
 | Scene               | Recorded information explained                                                                                               |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------|
 | `observations`      | The y-down court state and the seven observation formulas, with the actual input vector.                                     |
-| `network-actions`   | That same input, checkpoint activations and signed weights, and the actual two sigmoid decisions.                            |
+| `network-actions`   | That same input, checkpoint activations and signed weights, and the three sigmoid decisions and effective action.            |
 | `actions-execution` | The matching action, measured paddle displacement, legal center bounds, CPU movement, and subsequent recorded states/events. |
 
 These are independent modules rather than clips spliced from separate episodes.

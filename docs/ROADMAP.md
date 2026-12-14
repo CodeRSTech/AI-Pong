@@ -23,20 +23,18 @@ The following code-level TODOs were moved here for filing as focused GitHub issu
 
 ## Proposed mutually exclusive actions (assessment required)
 
-The current network has two independent Left and Right outputs; both or
-neither mean no movement. A possible future design uses three mutually
-exclusive Left/Stay/Right outputs, changing **7 → 10 → 8 → 2** to
-**7 → 10 → 8 → 3**. This is a proposal, not an implemented change. Before
-choosing a decoding rule or implementing it, assess the tradeoffs and get
-approval. In particular:
+The Python network now has independent Left, Stay and Right outputs. Stay
+overrides both directions; otherwise both or neither direction means no
+movement. Python checkpoints require retraining for the new
+**7 → 10 → 8 → 3** architecture. The browser remains on its legacy
+two-output model until browser support and a suitable new checkpoint are ready.
 
 | Surface | Required assessment if adopted |
 |---|---|
-| Network, GA and checkpoints | Change output shape and batched inference; decide how to retrain or migrate old checkpoints without silently misinterpreting weights. |
-| Gameplay, validation and tests | Define exclusive decoding and tie behavior, update labels and tests, and compare behavior without conflating physics changes. |
-| Browser and export | Update exporter validation, JSON schema/compatibility, JavaScript inference and parity tests; explicitly select a compatible model. |
-| Traces and animations | Review gameplay trace schema, validation, decision scenes and existing recorded clips; regenerate or clearly label incompatible examples. |
-| Diagrams and documentation | Regenerate `docs/images/neural-network.svg` and relevant crossover diagrams; update [neural network](architecture/neural-network.md), all architecture references and labels. |
-| Homepage media | Review `assets/demo.gif`, homepage text and other embedded visuals; replace with suitable new footage or label historical media accurately. |
+| Network, GA and checkpoints | Retrain and evaluate a three-output population; old checkpoints are incompatible. |
+| Gameplay, validation and tests | Compare the new policy without conflating physics changes. |
+| Browser and export | Add three-output support to the exporter and browser, then explicitly select a compatible trained model. |
+| Traces and animations | Recapture legacy traces and label historical clips; publish new footage only with appropriate provenance. |
+| Homepage media | Replace historical footage when a suitable new recording exists. |
 
-This assessment does not imply a three-output policy will improve play.
+The three-output policy does not by itself imply improved play.

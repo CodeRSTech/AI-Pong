@@ -9,6 +9,7 @@ import numpy as np
 import torch
 
 from scripts.gameplay_trace import MAX_TRACE_STEPS, capture_trace
+from src.ga.player import ACTION_LABELS, effective_action
 
 
 def diagnose(checkpoints: list[Path], seeds: list[int], steps: int) -> dict:
@@ -23,12 +24,11 @@ def diagnose(checkpoints: list[Path], seeds: list[int], steps: int) -> dict:
         for seed in seeds:
             trace = capture_trace(checkpoint, seed=seed, steps=steps)
             decisions = trace["decisions"]
-            actions = {"left": 0, "right": 0, "both": 0, "neither": 0}
+            actions = {"left": 0, "stay": 0, "right": 0}
             misses = []
             last_crossing = None
             for record in decisions:
-                left, right = record["actions"]
-                action = "both" if left and right else "left" if left else "right" if right else "neither"
+                action = ACTION_LABELS[effective_action(*record["actions"])].lower()
                 actions[action] += 1
                 pre, post = record["pre_state"], record["post_state"]
                 ball, paddle = pre["ball"], pre["ai_paddle"]
@@ -77,7 +77,7 @@ def diagnose(checkpoints: list[Path], seeds: list[int], steps: int) -> dict:
                 "misses": misses,
             })
     return {
-        "schema": "ai-pong-checkpoint-diagnostics-v1",
+        "schema": "ai-pong-checkpoint-diagnostics-v2",
         "description": (
             "Short seeded traces, not full validation games. Miss positions are at the scoring border, "
             "after the ball has passed paddle height. The last recorded overlap at paddle height uses "

@@ -10,11 +10,17 @@ AI-Pong uses a genetic algorithm to evolve neural networks that play Pong. Each 
 
 ![AI-Pong demo](assets/demo.gif)
 
+The recording predates the current three-output policy.
+
 ## How it works
 
-Each candidate AI is a fully connected **7 → 10 → 8 → 2** neural network:
-seven normalized game observations enter two hidden layers, and the two
-outputs choose whether to move the paddle left or right. The network uses
+Each candidate AI is a fully connected **7 → 10 → 8 → 3** neural network:
+seven normalized game observations enter two hidden layers, and independently
+thresholded Left, Stay, and Right outputs control the paddle. Stay overrides
+movement; otherwise conflicting or absent direction outputs leave it still.
+Existing two-output Python checkpoints require retraining. The homepage browser
+demo temporarily retains its [legacy two-output model](docs/web-demo.md).
+The network uses
 PyTorch; NumPy provides observation and batch-input arrays. Arcade supplies
 the 2D window, event loop, and rendering, while headless training uses the
 same simulation without opening a window.

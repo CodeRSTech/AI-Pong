@@ -21,7 +21,7 @@ from src.tester import load_player
 from src.variables import VARIABLES
 
 
-TRACE_SCHEMA = "ai-pong-gameplay-trace-v1"
+TRACE_SCHEMA = "ai-pong-gameplay-trace-v2"
 MAX_TRACE_STEPS = 1000
 
 
@@ -121,6 +121,8 @@ def _network_parameters(player) -> tuple[list[int], list[str], list[dict]]:
 
 def validate_trace(trace: dict) -> dict:
     """Reject malformed, mismatched, or nonfinite traces before scene rendering."""
+    if isinstance(trace, dict) and trace.get("schema") == "ai-pong-gameplay-trace-v1":
+        raise ValueError("Legacy two-output gameplay traces are incompatible; recapture with a new checkpoint.")
     if not isinstance(trace, dict) or trace.get("schema") != TRACE_SCHEMA:
         raise ValueError(f"Trace schema must be {TRACE_SCHEMA!r}.")
     metadata = trace.get("metadata")

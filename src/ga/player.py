@@ -19,7 +19,14 @@ OBSERVATION_LABELS = (
     "Ball Vx",
     "Ball Vy",
 )
-ACTION_LABELS = ("Left", "Right")
+ACTION_LABELS = ("Left", "Stay", "Right")
+
+
+def effective_action(move_left: bool, stay: bool, move_right: bool) -> int:
+    """Return the index of the effective action in ACTION_LABELS."""
+    if stay or move_left == move_right:
+        return 1
+    return 0 if move_left else 2
 
 
 class IndividualPlayer:
@@ -50,7 +57,7 @@ class IndividualPlayer:
         self.neural_net = NeuralNet()
         self.neural_net.add_layer(7, 10, activation='tanh')  # coarse intercept features
         self.neural_net.add_layer(10, 8, activation='relu')  # fine adjustment / gating
-        self.neural_net.add_layer(8, 2, activation='binary')  # Left / Right decisions
+        self.neural_net.add_layer(8, 3, activation='binary')  # Left / Stay / Right decisions
 
     @staticmethod
     def look(zone) -> np.ndarray:
@@ -88,15 +95,16 @@ class IndividualPlayer:
         outputs = self.neural_net.predict(inputs_list)
         return outputs
 
-    def apply_move(self, zone, move_left: bool, move_right: bool) -> bool:
+    def apply_move(self, zone, move_left: bool, stay: bool, move_right: bool) -> bool:
         """
         Perform a move based on directly supplied boolean actions from the Batch Brain.
         """
         player_paddle = zone.ai_paddle
         speed = zone.speed
 
-        if move_left and move_right:
-            return False
+        action = effective_action(move_left, stay, move_right)
+        if action == 1:
+            return not (stay or (move_left and move_right))
 
         move_distance = max(2.0, float(speed))
         half = player_paddle.width / 2.0
@@ -104,9 +112,9 @@ class IndividualPlayer:
         max_x = zone.WIDTH - half
 
         intended_dir = 0
-        if move_left:
+        if action == 0:
             intended_dir = -1
-        elif move_right:
+        elif action == 2:
             intended_dir = 1
 
         if intended_dir == -1:

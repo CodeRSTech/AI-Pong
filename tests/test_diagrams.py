@@ -15,13 +15,13 @@ def test_network_diagram_uses_current_architecture_and_full_connectivity():
     svg = ElementTree.fromstring(build_network_svg(IndividualPlayer()))
 
     assert svg.find(f"{SVG_NAMESPACE}title").text == "AI-Pong neural network"
-    assert len(svg.findall(f"{SVG_NAMESPACE}circle")) == 27
-    assert len(svg.findall(f"{SVG_NAMESPACE}line")) == 166
+    assert len(svg.findall(f"{SVG_NAMESPACE}circle")) == 28
+    assert len(svg.findall(f"{SVG_NAMESPACE}line")) == 174
     text = " ".join(node.text or "" for node in svg.findall(f"{SVG_NAMESPACE}text"))
     assert "Observations (7)" in text
     assert "Layer 1 (10)" in text
     assert "Layer 2 (8)" in text
-    assert "Actions (2)" in text
+    assert "Actions (3)" in text
 
 
 def test_crossover_diagram_shows_reciprocal_children_and_weight_origins():
@@ -33,7 +33,7 @@ def test_crossover_diagram_shows_reciprocal_children_and_weight_origins():
     assert "Child B" in text
     assert "cut 1" in text
     assert "cut 2" in text
-    assert len(svg.findall(f"{SVG_NAMESPACE}line")) == 336
+    assert len(svg.findall(f"{SVG_NAMESPACE}line")) == 352
     assert "{offset + local_index}" not in diagram
 
 
