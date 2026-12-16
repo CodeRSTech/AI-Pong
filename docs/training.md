@@ -113,11 +113,55 @@ generation,render,wall_time_seconds,simulated_time_seconds,configured_timeout_se
 
 ## Serve geometry and reachability
 
-Training and validation share direction-specific, geometry-derived spawn bounds recorded in `settings.json` under `spawn`. Set the target with `--target-unsaveable-rate` (default `0.01`); benchmark evaluation uses the source run's recorded target. Positions are uniform within the resolved rectangle, and horizontal speed is uniformly sampled from 12%–32% of ball speed with either sign. The receiving paddle's collision plane is `paddle_height + ball_height / 2` at the top and `height - paddle_height - ball_height / 2` at the bottom. Arrival steps are the vertical distance to that plane divided by `abs(vy)`; horizontal motion is folded between ball-center wall margins with a triangle-wave reflection. A serve is counted reachable if the landing point is within paddle half-width plus ball half-width plus arrival steps times the paddle speed cap. The AI cap is `max(2, speed)` and the CPU cap is `speed`.
+Training, validation, and tester playback share a direction-specific serve
+sampler. Set `DIFFICULTY` in `src/variables.py` or pass `--difficulty` to
+`python -m src.main`, `python -m src.train`, or `python -m src.tester`. It
+accepts finite real values from 0 to 10, including fractional values; higher
+values mean harder serves and less ideal reaction slack.
 
-This is an ideal physical-capability estimate, **not** a prediction of the CPU's damped tracking or of the AI's actions. It uses continuous arrival and ideal reflections; the simulation's discrete collision and wall handling can differ. Bounds are cached per geometry and calibrated by deterministic midpoint quadrature over uniform initial paddle centers, ball positions, and serve velocities. The target is 1%; a small tolerance avoids collapsing the rectangle when the target is just below the achievable minimum. If the full safe rectangle is already below the target, it is retained. When even the best sampled rectangle exceeds the target (for example, a very wide court or slow paddle), bounds fall back toward the lowest estimated rate and the recorded estimate can exceed 1%. Rates for actual gameplay depend on paddle positions at respawn and need not match the calibration distribution.
+| Difficulty | Requested fraction of minimum flight time reserved as slack |
+|---|---|
+| `0` | 100% |
+| `7.5` (default) | 25% |
+| `10` | 0% |
 
-The calibration uses 32 midpoint samples each for horizontal position, speed fraction, and vertical position, with both horizontal signs; the uniform paddle-center coverage is integrated exactly. The safe horizontal interval is just inside the ball's wall margins; the safe vertical interval is just inside the two paddle collision planes. Start with the full interval and use it if its estimated rate is at most the target. Otherwise, evaluate a point at the horizontal center and the far vertical plane. If that estimate exceeds 125% of the target, scan 33 horizontal centers from the left margin to center, preferring the closest to center whose estimate is at most 95% of target, or the lowest estimated point if none qualifies; mirror the chosen center for upward serves. If the best point still exceeds 125% of target, use that point. Otherwise set the effective target to `max(target, 1.15 * point_rate)`, bisect the horizontal half-width for 24 iterations at the far plane, retain 75% of that width, then bisect the vertical interval's fraction for 24 iterations. The interval extends from the far plane toward the receiver. These are bounded numerical estimates rather than a proof that a globally optimal rectangle was found.
+The requested fraction is `1 - difficulty / 10`. For each direction the solver
+uses the far-court band and the fastest possible vertical velocity to find
+ideal reflected landing points reachable from **every** legal starting paddle
+center using the remaining fraction of that minimum flight time. It uses the
+slower of the AI cap `max(2, speed)` and CPU cap `speed`, plus the paddle and
+ball half-widths. Larger requested slack narrows the y band toward the far
+collision plane and narrows the permitted landing interval. The recorded
+`x_min` and `x_max` are enclosing wall-margin bounds, not an independently
+sampled rectangle: horizontal velocity remains uniformly sampled from 12% to
+32% of ball speed with either sign, and initial x is chosen by inverting a
+safe reflected landing. Position and velocity are therefore correlated.
+Validation scenarios record the complete initial velocity.
+
+If the requested slack exceeds what the court and speeds allow, it is clamped
+to the maximum achievable ideal fraction, and the run reports the clamp.
+`settings.json` records requested `spawn.difficulty` and
+`spawn.serve_forgiveness`, direction-specific
+`effective_serve_forgiveness` and bounds, and `variables.DIFFICULTY`.
+Geometries that cannot meet even zero slack in this conservative model are
+rejected with an error. Tester playback uses its own selected difficulty; it
+does not automatically load a checkpoint's run settings.
+
+The calculation assumes continuous arrival, ideal wall reflections and a
+paddle able to move directly at its speed cap. Actual discrete wall and
+collision handling, CPU tracking, and AI decisions differ. It does **not**
+guarantee real interceptions, zero observed unsaveable serves, or CPU
+shutouts. The `individuals.csv` unsaveable counters continue to evaluate each
+actual receiving paddle position using the original ideal physical-speed
+test without reaction slack; they are not observed misses.
+
+The previous `--target-unsaveable-rate` option and
+`target_unsaveable_rate` Python arguments have been removed; there is no
+equivalent direct conversion, so select a difficulty instead. Benchmarking
+new runs uses their recorded difficulty. For older runs, benchmarking uses the
+current default and warns that serve policies differ; provenance records the
+evaluation policy. Seeded scenarios and resulting scores are not directly
+comparable across the policy change, but checkpoint shapes are unchanged.
 
 Run `python -m src.tester` to load the newest run directory containing an elite checkpoint, or specify a file with `python -m src.tester --checkpoint path\to\model.pt`. The viewer also accepts `--runs-dir` to change the default search root (`runs`). Existing checkpoints are not used to resume evolution: each training invocation creates a fresh population and a new run directory.
 

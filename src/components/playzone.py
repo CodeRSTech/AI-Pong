@@ -10,7 +10,7 @@ from typing import Callable
 
 from src.utils.functions import skew_ball_direction, create_paddle, create_ball
 from src.components.colors import CPU_ACCENT, PLAYER_ACCENT
-from src.components.serves import ServeGeometry, is_serve_reachable, spawn_bounds
+from src.components.serves import ServeGeometry, is_serve_reachable, sample_serve
 from src.variables import VARIABLES, validate_paddle_width
 
 
@@ -34,7 +34,7 @@ class PlayZone:
         best_ai_fitness=0,
         paddle_width=None,
         sound_event_callback: Callable[[str], None] | None = None,
-        target_unsaveable_rate=None,
+        difficulty=None,
     ):
         """
         Args:
@@ -65,8 +65,7 @@ class PlayZone:
         self.serve_geometry = ServeGeometry(
             width, height, paddle_width, self.ai_paddle.height, speed,
             self.ball.width, self.ball.height, self.ball_speed_magnitude,
-            target_unsaveable_rate=(VARIABLES["TARGET_UNSAVEABLE_RATE"] if target_unsaveable_rate is None
-                                    else target_unsaveable_rate),
+            difficulty=VARIABLES["DIFFICULTY"] if difficulty is None else difficulty,
         )
         self.serves_total = 0
         self.serves_unsaveable_ai = 0
@@ -202,21 +201,15 @@ class PlayZone:
 
     def respawn_ball(self, ball) -> None:
         """
-        Respawn the ball near the vertical center with a random X.
+        Respawn using the shared ideal-reachability-aware serve sampler.
         """
         from src.components.geometry import Vec2
-        from random import random, choice, uniform
-
         self.ai_player.reset_hit_streak()
-        vy_sign = choice([-1.0, 1.0])
-        bounds = spawn_bounds(self.serve_geometry, int(vy_sign))
-        ball.pos_x = uniform(bounds.x_min, bounds.x_max)
-        ball.pos_y = uniform(bounds.y_min, bounds.y_max)
-        vx = (self.serve_geometry.vx_fraction_min +
-              (self.serve_geometry.vx_fraction_max - self.serve_geometry.vx_fraction_min) * random()
-              ) * choice([-1.0, 1.0]) * self.ball_speed_magnitude
-        vy = vy_sign * (self.ball_speed_magnitude * (1.0 - abs(vx) / self.ball_speed_magnitude))
-        ball.speed = Vec2(vx, vy)
+        from random import choice
+
+        serve = sample_serve(self.serve_geometry, choice((-1, 1)))
+        ball.pos_x, ball.pos_y = serve.x, serve.y
+        ball.speed = Vec2(serve.vx, serve.vy)
         self.record_serve(ball)
 
     def record_serve(self, ball) -> None:

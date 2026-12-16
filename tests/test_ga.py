@@ -179,7 +179,7 @@ def test_start_writes_reproducibility_settings(tmp_path):
         seed=42,
         timeout=3,
         fps=60,
-        speed=1.5,
+        speed=2.5,
         steps_per_frame=4,
     )
     ga.selection = lambda: None

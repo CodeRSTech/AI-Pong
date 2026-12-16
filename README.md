@@ -203,13 +203,14 @@ Defaults in `src/variables.py`:
 | `WIDTH`           |   `476` | Width of the play area, in pixels.                                                  |
 | `HEIGHT`          |   `500` | Height of the play area, in pixels.                                                 |
 | `PADDLE_WIDTH`    |    `80` | Width of both paddles in training, validation, and tester playback, in pixels.     |
+| `DIFFICULTY`      |   `7.5` | Serve difficulty from 0 to 10; higher values reserve less ideal reaction time.     |
 | `FPS`             |   `144` | Base Arcade update rate; multiplied by `SPEED` to determine the window update rate. |
 | `TIME_OUT`        |    `12` | Generation duration in seconds. Use `-1` for an unbounded interactive game.         |
 | `SPEED`           |   `2.5` | Update-rate and paddle movement speed multiplier.                                   |
 | `STEPS_PER_FRAME` |    `15` | Simulation steps evaluated on each Arcade update.                                   |
 | `PANEL_WIDTH`     |   `640` | Width of the neural-network visualization panel.                                    |
 
-The approximate simulation workload is `FPS × SPEED × STEPS_PER_FRAME` steps per second; the per-step time increment keeps the timeout in elapsed seconds. Population size, generations, seed, timeout, and timing values can be set from either CLI; see `python -m src.train --help`. Validation randomizes positions and ball direction and game duration (6–18 seconds), but uses the same configured paddle width as training. The GA's elite/crossover rates and mutation settings are defined in `src/ga/ga_core.py` and `src/ga/network.py`.
+The approximate simulation workload is `FPS × SPEED × STEPS_PER_FRAME` steps per second; the per-step time increment keeps the timeout in elapsed seconds. Population size, generations, seed, timeout, and timing values can be set from either CLI; see `python -m src.train --help`. Use `--difficulty` with either training command or `src.tester`. At the default 7.5, the requested ideal reaction slack is 25%; court geometry may reduce it. This idealized reachability is not a guarantee of actual gameplay or shutouts. See [serve geometry](docs/training.md#serve-geometry-and-reachability) for the scale and limitations. Validation randomizes positions and ball direction and game duration (6–18 seconds), but uses the same configured paddle width as training. The GA's elite/crossover rates and mutation settings are defined in `src/ga/ga_core.py` and `src/ga/network.py`.
 
 ## FAQ
 

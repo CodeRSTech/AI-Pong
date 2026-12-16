@@ -13,11 +13,12 @@ algorithm to play Pong, rendered with Arcade. Read this before making changes.
     `player.py` (`IndividualPlayer`, observation/action labels),
     `validation.py` (`EliteValidator`, randomized post-generation scenarios).
   - `components/` — Arcade game entities (`ball.py`, `paddle.py`,
-    `playzone.py`, `rectangle.py`, `geometry.py`, `colors.py`).
+    `playzone.py`, `rectangle.py`, `geometry.py`, `colors.py`) and
+    ideal-reachability-aware serve sampling (`serves.py`).
   - `game.py` — `Game`: owns play zones, batches observations/actions each
     step, drives the rendered and headless update loops.
   - `variables.py` — global tunables (`WIDTH`, `HEIGHT`, `FPS`, `TIME_OUT`,
-    `SPEED`, `STEPS_PER_FRAME`, `PANEL_WIDTH`).
+    `SPEED`, `STEPS_PER_FRAME`, `PANEL_WIDTH`, `DIFFICULTY`).
   - `utils/` — `functions.py` (crossover mask helpers), `logger.py` (loguru
     wrapper).
 - `scripts/` — standalone CLI/tooling modules run with `python -m
@@ -65,6 +66,21 @@ algorithm to play Pong, rendered with Arcade. Read this before making changes.
 - Mutation/crossover rates, elite factor, and similar GA tuning values are
   implementation constants in `src/ga/ga_core.py` and `src/ga/network.py`,
   not CLI options — don't add CLI flags for them without discussion.
+
+## Document as you go
+
+Document new and materially changed code and tests alongside the implementation,
+and keep related user-facing documentation in sync. Prefer clear names and
+small, cohesive functions; explain intent and non-obvious decisions rather
+than repeating what the code already says.
+
+| Area | Standard |
+|---|---|
+| Readability | Use descriptive names, explicit contracts, and cohesive functions; avoid unexplained constants and deeply nested logic. |
+| Docstrings | Document public modules, classes, and functions, including relevant arguments, results, side effects, and errors. |
+| Comments | Use focused line or block comments for non-obvious intent, mathematical derivations, assumptions, and invariants; keep them accurate. |
+| Tests | Use descriptive test names and document important scenarios, fixtures, and expected behavior where they are not obvious. |
+| User documentation | Update CLI help, relevant guides, and the Unreleased changelog with behavior and compatibility changes. |
 
 ## Running checks before committing
 

@@ -1,14 +1,26 @@
-"""Geometry-based serve bounds and ideal paddle interception estimates."""
+"""Construct serves with a conservative idealized paddle-reachability margin.
+
+The continuous reflection model does not model discrete collision handling or
+the behavior of an actual controller.
+"""
 
 import math
+import random
 from dataclasses import dataclass
 from functools import lru_cache
 
-import numpy as np
+from src.variables import VARIABLES, validate_difficulty
 
 
 @dataclass(frozen=True)
 class ServeGeometry:
+    """Court dimensions, movement speeds, and requested serve difficulty.
+
+    Dimensions and speeds must be positive, the ball and paddles must fit the
+    court, and horizontal speed fractions must be ordered in ``[0, 1)``.
+    Invalid geometry or difficulty raises ``ValueError``.
+    """
+
     width: float
     height: float
     paddle_width: float
@@ -19,13 +31,13 @@ class ServeGeometry:
     ball_speed_magnitude: float
     vx_fraction_min: float = 0.12
     vx_fraction_max: float = 0.32
-    target_unsaveable_rate: float = 0.01
+    difficulty: float = VARIABLES["DIFFICULTY"]
 
     def __post_init__(self):
         values = (
             self.width, self.height, self.paddle_width, self.paddle_height,
             self.paddle_speed, self.ball_width, self.ball_height, self.ball_speed_magnitude,
-            self.vx_fraction_min, self.vx_fraction_max, self.target_unsaveable_rate,
+            self.vx_fraction_min, self.vx_fraction_max,
         )
         if not all(math.isfinite(value) for value in values):
             raise ValueError("Serve geometry values must be finite.")
@@ -35,8 +47,7 @@ class ServeGeometry:
             raise ValueError("Serve geometry must fit the ball and paddles within the court.")
         if not 0 <= self.vx_fraction_min <= self.vx_fraction_max < 1:
             raise ValueError("Horizontal speed fractions must be ordered in [0, 1).")
-        if not 0 <= self.target_unsaveable_rate <= 1:
-            raise ValueError("target_unsaveable_rate must be in [0, 1].")
+        validate_difficulty(self.difficulty)
         vertical_speed = self.ball_speed_magnitude * (1 - self.vx_fraction_max)
         if (vertical_speed == 0 or not math.isfinite(self.height / vertical_speed)
                 or not math.isfinite(2 * (self.width - self.ball_width))):
@@ -45,11 +56,23 @@ class ServeGeometry:
 
 @dataclass(frozen=True)
 class SpawnBounds:
+    """Spawn envelopes and achievable margin; x and velocity are correlated."""
+
     x_min: float
     x_max: float
     y_min: float
     y_max: float
-    estimated_unsaveable_rate: float
+    effective_serve_forgiveness: float
+
+
+@dataclass(frozen=True)
+class Serve:
+    """A complete initial ball state in simulation coordinates."""
+
+    x: float
+    y: float
+    vx: float
+    vy: float
 
 
 def predict_ball_landing_x(geometry: ServeGeometry, x: float, y: float, vx: float, vy: float):
@@ -85,10 +108,14 @@ def is_serve_reachable(geometry: ServeGeometry, x: float, y: float, vx: float, v
 
 @lru_cache(maxsize=128)
 def spawn_bounds(geometry: ServeGeometry, vertical_direction: int) -> SpawnBounds:
-    """Calibrate a uniform rectangle for uniformly distributed paddle centers and velocities.
+    """Resolve a far-court band and effective slack or reject impossible geometry.
 
-    Midpoint quadrature integrates out the paddle center exactly. The rectangle extends
-    from the far collision plane toward the receiver. Calibration is cached per geometry.
+    ``vertical_direction`` is -1 for the top paddle or 1 for the bottom.
+    Raise ``ValueError`` if even zero slack cannot satisfy this conservative
+    ideal model. The reported effective fraction can be below the requested one.
+
+    The horizontal bounds are an envelope, not an independent spawn rectangle:
+    the sampled x depends on velocity and the reflected landing.
     """
     if vertical_direction not in (-1, 1):
         raise ValueError("vertical_direction must be -1 or 1.")
@@ -98,81 +125,91 @@ def spawn_bounds(geometry: ServeGeometry, vertical_direction: int) -> SpawnBound
     bottom = math.nextafter(geometry.height - geometry.paddle_height - geometry.ball_height / 2, -math.inf)
     if left > right or top > bottom:
         raise ValueError("Court has no valid spawn region.")
-    paddle_span = geometry.width - geometry.paddle_width
-    if paddle_span == 0:
-        return SpawnBounds(left, right, top, bottom, 0.0)
 
-    n = 32
-    q = (np.arange(n, dtype=float) + 0.5) / n
-    center = geometry.width / 2
-    xs = (2 * q - 1)[:, None, None]
-    fractions = geometry.vx_fraction_min + (geometry.vx_fraction_max - geometry.vx_fraction_min) * q
-    # Equal weight for each horizontal sign.
-    vx = np.concatenate((-fractions, fractions))[None, :, None] * geometry.ball_speed_magnitude
-    vy = geometry.ball_speed_magnitude * (1 - np.abs(vx) / geometry.ball_speed_magnitude)
-    ys = q[None, None, :]
-    paddle_min = geometry.paddle_width / 2
-    paddle_max = geometry.width - paddle_min
-    radius = geometry.paddle_width / 2 + geometry.ball_width / 2
-    speed = max(2.0, geometry.paddle_speed) if vertical_direction > 0 else geometry.paddle_speed
-    span = geometry.width - geometry.ball_width
-
-    def rate(x_fraction, y_fraction, x_center):
-        distance = (bottom - top) * (1 - y_fraction * ys)
-        steps = distance / vy
-        half_range = min(x_center - left, right - x_center)
-        initial_x = x_center + xs * half_range * x_fraction
-        phase = np.remainder(initial_x - geometry.ball_width / 2 + vx * steps, 2 * span)
-        landing = geometry.ball_width / 2 + span - np.abs(phase - span)
-        with np.errstate(over="ignore"):
-            reach = np.minimum(speed * steps, geometry.width) + radius
-        covered = np.maximum(0, np.minimum(paddle_max, landing + reach)
-                             - np.maximum(paddle_min, landing - reach))
-        return float(np.mean(1 - covered / paddle_span))
-
-    target = geometry.target_unsaveable_rate
-    full_rate = rate(1.0, 1.0, center)
-    minimum = rate(0.0, 0.0, center)
-    if full_rate > target and minimum > target * 1.25:
-        # Some geometries are better served from off-center because the side
-        # wall folds both horizontal velocity signs toward the court interior.
-        candidates = np.linspace(left, center, 33)
-        estimates = [(rate(0.0, 0.0, float(x)), float(x)) for x in candidates]
-        feasible = [item for item in estimates if item[0] <= target * 0.95]
-        minimum, best_center = (max(feasible, key=lambda item: item[1]) if feasible
-                                else min(estimates))
-        center = best_center if vertical_direction > 0 else geometry.width - best_center
-        center = max(left, min(right, center))
-    if full_rate <= target:
-        x_fraction, fraction = 1.0, 1.0
-    elif minimum > target * 1.25:
-        x_fraction, fraction = 0.0, 0.0
+    distance = bottom - top
+    vy_max = geometry.ball_speed_magnitude * (1 - geometry.vx_fraction_min)
+    speed = min(float(geometry.paddle_speed), max(2.0, float(geometry.paddle_speed)))
+    catch_margin = (geometry.paddle_width + geometry.ball_width) / 2
+    # A centered landing minimizes the greater distance from either paddle stop.
+    required = max(0.0, (geometry.width - geometry.paddle_width) / 2 - catch_margin)
+    available = distance / vy_max * speed
+    if available < required:
+        raise ValueError("Serve geometry cannot provide ideal reachability even at zero forgiveness.")
+    maximum = 1.0 if required == 0 else max(0.0, 1.0 - required / available)
+    requested = 1.0 - geometry.difficulty / 10.0
+    effective = min(requested, maximum)
+    if required:
+        # Reserve a representable safety margin before constructing a
+        # degenerate band at the maximum achievable forgiveness.
+        if effective == maximum and maximum > 0:
+            effective = math.nextafter(maximum, 0.0)
+        minimum_distance = required * vy_max / (speed * (1.0 - effective))
     else:
-        # A small tolerance permits a useful rectangle when the exact target is
-        # just below the best physically attainable rate.
-        target = max(target, minimum * 1.15)
-        lo, hi = 0.0, 1.0
-        for _ in range(24):
-            mid = (lo + hi) / 2
-            if rate(mid, 0.0, center) < target:
-                lo = mid
-            else:
-                hi = mid
-        x_fraction = lo * 0.75
-        lo, hi = 0.0, 1.0
-        for _ in range(24):
-            mid = (lo + hi) / 2
-            if rate(x_fraction, mid, center) < target:
-                lo = mid
-            else:
-                hi = mid
-        fraction = (lo + hi) / 2
-
+        minimum_distance = 0.0
+    # Retain part of the far half of the court, collapsing only at the limit.
+    minimum_distance = min(distance, (distance + minimum_distance) / 2)
     if vertical_direction > 0:
-        y_min, y_max = top, top + fraction * (bottom - top)
+        y_min, y_max = top, max(top, bottom - minimum_distance)
     else:
-        y_min, y_max = bottom - fraction * (bottom - top), bottom
-    half_range = min(center - left, right - center)
-    x_min = center - x_fraction * half_range
-    x_max = center + x_fraction * half_range
-    return SpawnBounds(x_min, x_max, y_min, y_max, rate(x_fraction, fraction, center))
+        y_min, y_max = min(bottom, top + minimum_distance), bottom
+    return SpawnBounds(left, right, y_min, y_max, effective)
+
+
+def sample_serve(geometry: ServeGeometry, vertical_direction: int, rng=random) -> Serve:
+    """Sample a velocity and a reachable reflected landing, then invert it to x.
+
+    ``rng`` supplies ``random``, ``uniform`` and ``choice`` like ``random.Random``.
+    The result includes position and velocity in y-down coordinates. The
+    continuous ideal guarantee applies to both legal paddle endpoints and does
+    not predict actual gameplay. Invalid or impossible geometry raises
+    ``ValueError``; a failed numerical inversion raises ``RuntimeError``.
+    """
+    bounds = spawn_bounds(geometry, vertical_direction)
+    y = rng.uniform(bounds.y_min, bounds.y_max)
+    fraction = rng.uniform(geometry.vx_fraction_min, geometry.vx_fraction_max)
+    vx = rng.choice((-1, 1)) * fraction * geometry.ball_speed_magnitude
+    vy = vertical_direction * geometry.ball_speed_magnitude * (1 - fraction)
+    plane = (geometry.height - geometry.paddle_height - geometry.ball_height / 2
+             if vertical_direction > 0 else geometry.paddle_height + geometry.ball_height / 2)
+    steps = (plane - y) / vy
+    # Use the fastest possible vertical speed, not this serve's actual speed.
+    minimum_steps = abs(plane - y) / (geometry.ball_speed_magnitude * (1 - geometry.vx_fraction_min))
+    reach = ((1 - bounds.effective_serve_forgiveness) * minimum_steps * geometry.paddle_speed
+             + (geometry.paddle_width + geometry.ball_width) / 2)
+    half = geometry.paddle_width / 2
+    left = geometry.ball_width / 2
+    span = geometry.width - geometry.ball_width
+    safe_min = max(left, geometry.width - half - reach)
+    safe_max = min(geometry.width - left, half + reach)
+
+    # The reflected image of the entire x interval is a continuous interval.
+    # Include wall turning points before intersecting it with the safe landings.
+    shift = (vx * steps) % (2 * span)
+
+    def fold(value):
+        phase = value % (2 * span)
+        return span - abs(phase - span)
+
+    images = [fold(shift), fold(shift + span)]
+    for wall in (span, 2 * span, 3 * span):
+        if shift <= wall <= shift + span:
+            images.append(fold(wall))
+    landing_min = max(safe_min - left, min(images))
+    landing_max = min(safe_max - left, max(images))
+    if landing_min > landing_max:
+        if landing_min - landing_max > 1e-10 * max(1.0, span):
+            raise RuntimeError("Unable to construct an ideal-reachable serve for this geometry.")
+        # A mathematically degenerate intersection can invert by a few ULPs.
+        landing_min = landing_max = (landing_min + landing_max) / 2
+    landing = rng.uniform(landing_min, landing_max)
+    candidates = []
+    for phase in (landing, -landing):
+        for turn in range(3):
+            initial = phase + 2 * span * turn - shift
+            if -1e-10 * span <= initial <= span * (1 + 1e-10):
+                candidates.append(min(span, max(0.0, initial)))
+    if not candidates:
+        raise RuntimeError("Unable to invert the reflected serve trajectory.")
+    x = left + rng.choice(candidates)
+    x = min(bounds.x_max, max(bounds.x_min, x))
+    return Serve(x, y, vx, vy)

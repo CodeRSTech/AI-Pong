@@ -52,13 +52,50 @@ def test_validation_defaults_to_two_games_and_accepts_larger_suites():
     assert GeneticAlgorithm([IndividualPlayer(), IndividualPlayer()]).validator.games == 2
 
 
-def test_spawn_target_cli_and_validation_reject_invalid_values():
-    args = train.create_arg_parser().parse_args(["--target-unsaveable-rate", "0.02", "--no-verbose-logs"])
-    assert args.target_unsaveable_rate == 0.02
+def test_difficulty_cli_and_validation_reject_invalid_values():
+    args = train.create_arg_parser().parse_args(["--difficulty", "6.5", "--no-verbose-logs"])
+    assert args.difficulty == 6.5
     assert not args.verbose_logging
-    for value in ("-0.01", "1.01", "nan"):
-        with pytest.raises(SystemExit):
-            train.main(["--target-unsaveable-rate", value])
+    for module in (train, main, tester):
+        parser = module.create_parser() if module is tester else module.create_arg_parser()
+        assert parser.parse_args([]).difficulty == VARIABLES["DIFFICULTY"]
+        assert parser.parse_args(["--difficulty", "0"]).difficulty == 0
+        assert parser.parse_args(["--difficulty", "10"]).difficulty == 10
+        for value in ("-0.01", "10.01", "nan"):
+            with pytest.raises(SystemExit):
+                module.main(["--difficulty", value])
+
+
+def test_tester_passes_selected_difficulty_to_game(monkeypatch):
+    """Playback must use the selected policy rather than the training default."""
+    seen = []
+    monkeypatch.setattr(tester, "load_player", lambda *args: IndividualPlayer())
+    monkeypatch.setattr(Game, "start", lambda self: seen.append(self.zones[0].serve_geometry.difficulty))
+    assert tester.main(["--no-sound", "--difficulty", "6.25"]) == 0
+    assert seen == [6.25]
+
+
+def test_epoch_reconfiguration_preserves_and_overrides_difficulty():
+    game = Game([IndividualPlayer()], difficulty=8)
+    game.configure_epoch([IndividualPlayer()])
+    assert game.zones[0].serve_geometry.difficulty == 8
+    game.configure_epoch([IndividualPlayer()], difficulty=6)
+    assert game.zones[0].serve_geometry.difficulty == 6
+
+
+@pytest.mark.parametrize("value", [True, -1, 11, float("nan"), "7"])
+def test_difficulty_is_validated_at_public_boundaries(value):
+    from src.ga.validation import EliteValidator
+
+    with pytest.raises(ValueError, match="Difficulty"):
+        EliteValidator(seed=1, difficulty=value)
+    with pytest.raises(ValueError, match="Difficulty"):
+        GeneticAlgorithm([IndividualPlayer(), IndividualPlayer()], difficulty=value)
+    with pytest.raises(ValueError, match="Difficulty"):
+        Game([IndividualPlayer()], difficulty=value)
+    game = Game([IndividualPlayer()])
+    with pytest.raises(ValueError, match="Difficulty"):
+        game.configure_epoch([IndividualPlayer()], difficulty=value)
 
 
 @pytest.mark.parametrize(("module", "render_expected"), [(main, True), (train, False)])
@@ -100,11 +137,12 @@ def test_training_only_enables_sound_for_unmuted_rendered_runs(
     monkeypatch.setattr("src.training_cli.IndividualPlayer", object)
     monkeypatch.setattr("src.training_cli.GeneticAlgorithm", FakeGA)
     args = main.create_arg_parser().parse_args(
-        ["--population", "2"] + ([] if sound_option else ["--no-sound"])
+        ["--population", "2", "--difficulty", "6.25"] + ([] if sound_option else ["--no-sound"])
     )
 
     assert run_training(args, render=render) == 0
     assert captured["sound_enabled"] is expected
+    assert captured["difficulty"] == 6.25
 
 
 def test_headless_cli_rejects_unbounded_timeout():
@@ -300,7 +338,7 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
 
         def configure_epoch(
             self, players, *, timeout, phase=None, generation=None,
-            paddle_width=None, validation_scenario=0, validation_count=0, target_unsaveable_rate=None,
+            paddle_width=None, validation_scenario=0, validation_count=0, difficulty=None,
         ):
             self.players = players
             self.timeout = timeout
@@ -358,6 +396,8 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
             ball_vertical_direction=1,
             ai_paddle_x=100,
             cpu_paddle_x=300,
+            ball_vx=1,
+            ball_vy=4,
         )
         for index in range(20)
     ]
@@ -431,10 +471,10 @@ def test_rendered_and_headless_validation_share_scenario_metrics():
         games=2,
         duration_range=(0.01, 0.01),
         fps=60,
-        speed=1,
+        speed=2.5,
         steps_per_frame=1,
         paddle_width=110,
-        target_unsaveable_rate=0.02,
+        difficulty=6,
     )
     elite = IndividualPlayer()
     headless_result = validator.evaluate(elite, 3)
@@ -442,13 +482,13 @@ def test_rendered_and_headless_validation_share_scenario_metrics():
         [elite],
         timeout=0.01,
         fps=60,
-        speed=1,
+        speed=2.5,
         steps_per_frame=1,
     )
     rendered_run = validator.start(elite, 3, game=rendered_game)
     assert rendered_game.zones[0].ai_paddle.width == 110
     assert rendered_game.zones[0].cpu_paddle.width == 110
-    assert rendered_game.zones[0].serve_geometry.target_unsaveable_rate == 0.02
+    assert rendered_game.zones[0].serve_geometry.difficulty == 6
     zone = rendered_game.zones[0]
     assert zone.serves_total == 1
     from src.components.serves import is_serve_reachable
@@ -490,14 +530,33 @@ def test_headless_run_records_and_validates_training_width(tmp_path, monkeypatch
     monkeypatch.setitem(VARIABLES, "PADDLE_WIDTH", 110)
     ga = GeneticAlgorithm(
         [IndividualPlayer(), IndividualPlayer()], output_dir=tmp_path, render=False,
-        seed=11, timeout=1, fps=1, speed=1, steps_per_frame=1, validation_games=2,
+        seed=11, timeout=1, fps=1, speed=2.5, steps_per_frame=1, validation_games=2, difficulty=6,
     )
     ga.start(1)
     settings = json.loads((ga.run_dir / "settings.json").read_text(encoding="utf-8"))
     result = json.loads((ga.run_dir / "validation_scenarios.jsonl").read_text(encoding="utf-8"))
     assert settings["variables"]["PADDLE_WIDTH"] == 110
+    assert settings["variables"]["DIFFICULTY"] == settings["spawn"]["difficulty"] == 6
+    assert settings["spawn"]["serve_forgiveness"] == pytest.approx(0.4)
+    assert settings["spawn"]["down"]["effective_serve_forgiveness"] == pytest.approx(0.4)
     assert settings["validation"]["paddle_width_range_pixels"] == [110, 110]
     assert [scenario["paddle_width"] for scenario in result["scenarios"]] == [110, 110]
+
+
+def test_run_records_and_warns_when_requested_forgiveness_is_clamped(tmp_path, monkeypatch):
+    """Keep requested and achievable margins distinct in reproducibility data."""
+    warnings = []
+    monkeypatch.setattr("src.ga.ga_core.logger.warning", lambda *args: warnings.append(args))
+    ga = GeneticAlgorithm(
+        [IndividualPlayer(), IndividualPlayer()], output_dir=tmp_path, render=False,
+        seed=11, timeout=0.01, fps=1, speed=2.5, steps_per_frame=1, validation_games=1, difficulty=0,
+    )
+    ga.start(1)
+    settings = json.loads((ga.run_dir / "settings.json").read_text(encoding="utf-8"))
+    assert settings["variables"]["DIFFICULTY"] == settings["spawn"]["difficulty"] == 0
+    assert settings["spawn"]["serve_forgiveness"] == 1
+    assert 0 < settings["spawn"]["down"]["effective_serve_forgiveness"] < 1
+    assert len(warnings) == 2
 
 
 @pytest.mark.parametrize("paddle_width", [0, -1, 477, float("nan"), float("inf"), True, "80"])

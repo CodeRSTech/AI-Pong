@@ -46,7 +46,9 @@ def test_individuals_lineage_and_rng_parity(tmp_path, monkeypatch, render):
     )
     settings = json.loads((ga.run_dir / "settings.json").read_text(encoding="utf-8"))
     assert settings["verbose_logging"] is True
-    assert settings["spawn"]["target_unsaveable_rate"] == 0.01
+    assert settings["spawn"]["difficulty"] == 7.5
+    assert settings["spawn"]["serve_forgiveness"] == 0.25
+    assert settings["variables"]["DIFFICULTY"] == 7.5
     with (ga.run_dir / "individuals.csv").open(newline="", encoding="utf-8") as file:
         reader = csv.DictReader(file)
         assert tuple(reader.fieldnames) == ga.individual_fields

@@ -10,14 +10,16 @@ import platform
 import subprocess
 import sys
 import warnings
+from dataclasses import asdict
 from pathlib import Path
 
 import torch
 
 from src.fast_forward import FAST_FORWARD_POLICY
+from src.components.serves import spawn_bounds
 from src.ga.validation import EliteValidator
 from src.tester import load_player
-from src.variables import validate_paddle_width
+from src.variables import VARIABLES, validate_paddle_width
 
 
 FIELDS = (
@@ -145,13 +147,30 @@ def benchmark(run_dir: Path, output_dir: Path, *, seed: int, games: int, rendere
     torch.set_num_threads(settings["torch_threads"])
     paddle_width = settings["variables"].get("PADDLE_WIDTH", 80)
     validate_paddle_width(paddle_width, settings["variables"]["WIDTH"])
+    spawn_settings = settings.get("spawn", {})
+    if "difficulty" in spawn_settings:
+        difficulty = spawn_settings["difficulty"]
+    else:
+        difficulty = VARIABLES["DIFFICULTY"]
+        warnings.warn(
+            "Training and evaluation serve policies differ; legacy runs use the current default difficulty.",
+            UserWarning,
+            stacklevel=2,
+        )
     validator = EliteValidator(
         seed=seed, games=games, fps=settings["fps"], speed=settings["speed"],
         steps_per_frame=settings["steps_per_frame"],
         width=settings["variables"]["WIDTH"], height=settings["variables"]["HEIGHT"],
         paddle_width=paddle_width,
-        target_unsaveable_rate=settings.get("spawn", {}).get("target_unsaveable_rate", 0.01),
+        difficulty=difficulty,
     )
+    effective = spawn_bounds(validator.serve_geometry, 1).effective_serve_forgiveness
+    if effective < 1.0 - difficulty / 10.0 - 1e-12:
+        warnings.warn(
+            f"Evaluation serve forgiveness is clamped to {effective:.2%} by the court geometry.",
+            UserWarning,
+            stacklevel=2,
+        )
     output_dir.mkdir(parents=True, exist_ok=False)
     git_root = Path(__file__).resolve().parents[1]
     revision = subprocess.run(
@@ -169,6 +188,12 @@ def benchmark(run_dir: Path, output_dir: Path, *, seed: int, games: int, rendere
         "evaluation_commit": revision,
         "evaluation_tracked_worktree_dirty": bool(dirty),
         "training_settings": settings,
+        "evaluation_serve_policy": {
+            "difficulty": difficulty,
+            "serve_forgiveness": 1.0 - difficulty / 10.0,
+            "up": asdict(spawn_bounds(validator.serve_geometry, -1)),
+            "down": asdict(spawn_bounds(validator.serve_geometry, 1)),
+        },
         "evaluation_fast_forward": FAST_FORWARD_POLICY,
         "source_mode": "rendered" if rendered_prefix else "headless",
         "configured_generations": settings["generations"],

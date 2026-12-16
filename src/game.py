@@ -31,7 +31,7 @@ from src.components.playzone import PlayZone
 from src.ga.network import BatchedPopulationBrain
 from src.ga.player import ACTION_LABELS, OBSERVATION_LABELS, effective_action
 from src.utils import logger
-from src.variables import VARIABLES, validate_paddle_width
+from src.variables import VARIABLES, validate_difficulty, validate_paddle_width
 
 
 class _PongWindow(arcade.Window):
@@ -452,7 +452,7 @@ class Game:
                  fps=VARIABLES['FPS'], timeout=VARIABLES['TIME_OUT'],
                  speed=VARIABLES['SPEED'], steps_per_frame=VARIABLES['STEPS_PER_FRAME'],
                  paddle_width=None, validation_status=None, sound_enabled=False,
-                 generation=0, training_phase="Gameplay", target_unsaveable_rate=None):
+                 generation=0, training_phase="Gameplay", difficulty=None):
 
         if not players:
             raise ValueError("Game requires at least one player.")
@@ -477,8 +477,7 @@ class Game:
         self.speed = speed
         self.steps_per_frame = steps_per_frame
         self.paddle_width = VARIABLES["PADDLE_WIDTH"] if paddle_width is None else paddle_width
-        self.target_unsaveable_rate = (VARIABLES["TARGET_UNSAVEABLE_RATE"] if target_unsaveable_rate is None
-                                       else target_unsaveable_rate)
+        self.difficulty = VARIABLES["DIFFICULTY"] if difficulty is None else difficulty
         self.timeout = timeout
         self.validation_status = validation_status
         self.sound_enabled = sound_enabled
@@ -513,7 +512,7 @@ class Game:
         generation=None,
         validation_scenario=0,
         validation_count=0,
-        target_unsaveable_rate=None,
+        difficulty=None,
     ) -> None:
         """Replace a simulation epoch without transferring or recreating its Arcade window."""
         if not players:
@@ -523,14 +522,13 @@ class Game:
             raise ValueError("timeout must be positive, or -1 for an unbounded game.")
         next_paddle_width = self.paddle_width if paddle_width is None else paddle_width
         validate_paddle_width(next_paddle_width, self.play_width)
-        next_target = self.target_unsaveable_rate if target_unsaveable_rate is None else target_unsaveable_rate
-        if not math.isfinite(next_target) or not 0 <= next_target <= 1:
-            raise ValueError("target_unsaveable_rate must be finite and in [0, 1].")
+        next_difficulty = self.difficulty if difficulty is None else difficulty
+        validate_difficulty(next_difficulty)
 
         self.players = players
         self.timeout = next_timeout
         self.paddle_width = next_paddle_width
-        self.target_unsaveable_rate = next_target
+        self.difficulty = next_difficulty
         self.num_zones = len(players)
         self.batched_brain = None
         self.time_running = 0.0
@@ -555,7 +553,7 @@ class Game:
                     player,
                     best_score,
                     paddle_width=self.paddle_width,
-                    target_unsaveable_rate=self.target_unsaveable_rate,
+                    difficulty=self.difficulty,
                     sound_event_callback=(
                         lambda event, zone_index=i: self._dispatch_sound_event(
                             self.zones[zone_index], event

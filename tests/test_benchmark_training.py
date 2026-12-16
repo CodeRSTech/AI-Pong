@@ -18,7 +18,7 @@ def training_run(tmp_path):
     torch.set_num_threads(1)
     ga = GeneticAlgorithm(
         [IndividualPlayer(), IndividualPlayer()], output_dir=tmp_path, render=False,
-        seed=11, timeout=2, fps=1, speed=1, steps_per_frame=1, validation_games=1,
+        seed=11, timeout=2, fps=1, speed=2.5, steps_per_frame=1, validation_games=1,
     )
     ga.start(2)
     return ga.run_dir
@@ -106,23 +106,38 @@ def test_benchmark_uses_training_width_or_legacy_default(training_run, tmp_path,
     assert provenance["paddle_width_range_pixels"] == [expected, expected]
 
 
-def test_benchmark_uses_recorded_spawn_target(training_run, tmp_path, monkeypatch):
+def test_benchmark_uses_recorded_difficulty(training_run, tmp_path, monkeypatch):
     from src.ga.validation import EliteValidator
 
     settings_path = training_run / "settings.json"
     settings = json.loads(settings_path.read_text(encoding="utf-8"))
-    settings["spawn"]["target_unsaveable_rate"] = 0.02
+    settings["spawn"]["difficulty"] = 6
     settings_path.write_text(json.dumps(settings), encoding="utf-8")
     seen = []
     original = EliteValidator.evaluate
 
     def capture(self, elite, generation):
-        seen.append(self.serve_geometry.target_unsaveable_rate)
+        seen.append(self.serve_geometry.difficulty)
         return original(self, elite, generation)
 
     monkeypatch.setattr(EliteValidator, "evaluate", capture)
     benchmark(training_run, tmp_path / "target", seed=25, games=1)
-    assert seen == [0.02, 0.02]
+    assert seen == [6, 6]
+    provenance = json.loads((tmp_path / "target" / "provenance.json").read_text(encoding="utf-8"))
+    assert provenance["evaluation_serve_policy"]["difficulty"] == 6
+
+
+def test_legacy_spawn_policy_warns_and_uses_new_default(training_run, tmp_path):
+    settings_path = training_run / "settings.json"
+    settings = json.loads(settings_path.read_text(encoding="utf-8"))
+    settings["spawn"] = {"target_unsaveable_rate": 0.01}
+    settings_path.write_text(json.dumps(settings), encoding="utf-8")
+    output = tmp_path / "legacy-spawn"
+    with pytest.warns(UserWarning, match="serve policies differ"):
+        benchmark(training_run, output, seed=25, games=1)
+    provenance = json.loads((output / "provenance.json").read_text(encoding="utf-8"))
+    assert provenance["evaluation_serve_policy"]["difficulty"] == 7.5
+    assert provenance["training_settings"]["spawn"]["target_unsaveable_rate"] == 0.01
 
 
 @pytest.mark.parametrize("recorded_width", [None, 0, 477, "80"])

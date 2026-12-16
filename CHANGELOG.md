@@ -4,7 +4,18 @@ Notable project changes are recorded here. This changelog may not include every 
 
 ## Unreleased
 
-No unreleased changes.
+### Changed
+
+- Replaced the estimated 1% unsaveable-serve target with `DIFFICULTY`
+  (`--difficulty`, default `7.5`), which sets idealized reaction slack for
+  shared training, validation, and tester serves. The idealized model is not a
+  guarantee of actual interceptions or shutouts. Settings record the requested
+  and effective slack; extreme geometries may clamp it or be rejected.
+- Removed `--target-unsaveable-rate` and the `target_unsaveable_rate` Python
+  arguments; select a difficulty instead. Historical benchmark runs use the
+  new default with a warning and are not directly comparable. Validation
+  scenarios now include ball velocity; seeded scenarios change, but network
+  checkpoint shapes are unchanged.
 
 ## 2.0.0 - 2026-12-14
 

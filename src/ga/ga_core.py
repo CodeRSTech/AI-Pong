@@ -62,7 +62,7 @@ class GeneticAlgorithm:
         validation_games: int = 2,
         sound_enabled: bool = True,
         verbose_logging: bool = True,
-        target_unsaveable_rate: float | None = None,
+        difficulty: float | None = None,
     ):
         if len(population) < 2:
             raise ValueError("The genetic algorithm requires at least two individuals.")
@@ -99,7 +99,7 @@ class GeneticAlgorithm:
             speed=speed,
             steps_per_frame=steps_per_frame,
             paddle_width=self.paddle_width,
-            target_unsaveable_rate=target_unsaveable_rate,
+            difficulty=difficulty,
         )
         self.validation_reached = False
         self.validation_status = None
@@ -147,14 +147,15 @@ class GeneticAlgorithm:
             "sound_enabled": self.sound_enabled,
             "verbose_logging": self.verbose_logging,
             "spawn": {
-                "target_unsaveable_rate": self.validator.serve_geometry.target_unsaveable_rate,
+                "difficulty": self.validator.serve_geometry.difficulty,
+                "serve_forgiveness": 1.0 - self.validator.serve_geometry.difficulty / 10.0,
                 "geometry": asdict(self.validator.serve_geometry),
                 "up": asdict(spawn_bounds(self.validator.serve_geometry, -1)),
                 "down": asdict(spawn_bounds(self.validator.serve_geometry, 1)),
             },
             "variables": {
                 **VARIABLES, "PADDLE_WIDTH": self.paddle_width,
-                "TARGET_UNSAVEABLE_RATE": self.validator.serve_geometry.target_unsaveable_rate,
+                "DIFFICULTY": self.validator.serve_geometry.difficulty,
             },
             "validation": {
                 "seed": self.validator.seed,
@@ -169,12 +170,11 @@ class GeneticAlgorithm:
             json.dumps(configuration, indent=2) + "\n", encoding="utf-8"
         )
         for direction in ("up", "down"):
-            estimate = configuration["spawn"][direction]["estimated_unsaveable_rate"]
-            if estimate > configuration["spawn"]["target_unsaveable_rate"] * 1.25:
+            effective = configuration["spawn"][direction]["effective_serve_forgiveness"]
+            if effective < configuration["spawn"]["serve_forgiveness"] - 1e-12:
                 logger.warning(
-                    "{}-going serves have an estimated {:.2%} unsaveable rate; "
-                    "the sampled bounds could not reach the configured target.",
-                    direction.capitalize(), estimate,
+                    "{}-going serve forgiveness is clamped to {:.2%} by the court geometry.",
+                    direction.capitalize(), effective,
                 )
         logger.info(
             "Starting GA for {} generations.",
@@ -220,7 +220,7 @@ class GeneticAlgorithm:
             speed=self.speed,
             steps_per_frame=self.steps_per_frame,
             paddle_width=self.paddle_width,
-            target_unsaveable_rate=self.validator.serve_geometry.target_unsaveable_rate,
+            difficulty=self.validator.serve_geometry.difficulty,
             validation_status=self.validation_status,
             sound_enabled=self.sound_enabled,
         )
@@ -268,7 +268,7 @@ class GeneticAlgorithm:
                 speed=self.speed,
                 steps_per_frame=self.steps_per_frame,
                 paddle_width=self.paddle_width,
-                target_unsaveable_rate=self.validator.serve_geometry.target_unsaveable_rate,
+                difficulty=self.validator.serve_geometry.difficulty,
                 validation_status=self.validation_status,
                 sound_enabled=self.sound_enabled,
                 generation=generation,

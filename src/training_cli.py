@@ -11,7 +11,7 @@ import torch
 from src.ga import GeneticAlgorithm
 from src.ga.player import IndividualPlayer
 from src.utils import logger
-from src.variables import VARIABLES
+from src.variables import VARIABLES, validate_difficulty
 
 
 def add_training_arguments(parser: argparse.ArgumentParser) -> None:
@@ -35,8 +35,8 @@ def add_training_arguments(parser: argparse.ArgumentParser) -> None:
                         help="fresh randomized elite-validation games per generation (default: 2)")
     parser.add_argument("--no-verbose-logs", action="store_false", dest="verbose_logging",
                         help="disable per-individual and GA lineage artifacts")
-    parser.add_argument("--target-unsaveable-rate", type=float, default=VARIABLES["TARGET_UNSAVEABLE_RATE"],
-                        help="target estimated unsaveable serve rate (default: 0.01)")
+    parser.add_argument("--difficulty", type=float, default=VARIABLES["DIFFICULTY"],
+                        help="serve difficulty from 0 (easiest) to 10 (default: 7.5)")
 
 
 def validate_arguments(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
@@ -60,8 +60,10 @@ def validate_arguments(parser: argparse.ArgumentParser, args: argparse.Namespace
         parser.error("--torch-threads must be at least 1")
     if args.validation_games < 1:
         parser.error("--validation-games must be at least 1")
-    if not math.isfinite(args.target_unsaveable_rate) or not 0 <= args.target_unsaveable_rate <= 1:
-        parser.error("--target-unsaveable-rate must be between 0 and 1")
+    try:
+        validate_difficulty(args.difficulty)
+    except ValueError as exc:
+        parser.error(str(exc))
 
 
 def seed_everything(seed: int) -> None:
@@ -90,7 +92,7 @@ def run_training(args: argparse.Namespace, *, render: bool) -> int:
         validation_games=args.validation_games,
         sound_enabled=render and getattr(args, "sound_enabled", False),
         verbose_logging=getattr(args, "verbose_logging", True),
-        target_unsaveable_rate=getattr(args, "target_unsaveable_rate", VARIABLES["TARGET_UNSAVEABLE_RATE"]),
+        difficulty=getattr(args, "difficulty", VARIABLES["DIFFICULTY"]),
     )
     try:
         logger.info(

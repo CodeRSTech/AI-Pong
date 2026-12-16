@@ -9,7 +9,7 @@ import torch
 
 from src.ga.player import IndividualPlayer
 from src.components.playzone import PlayZone
-from src.components.serves import ServeGeometry, spawn_bounds
+from src.components.serves import ServeGeometry, sample_serve, spawn_bounds
 from src.utils import logger
 from src.utils.functions import BALL_HEIGHT, BALL_WIDTH, PADDLE_HEIGHT
 from src.variables import VARIABLES, validate_paddle_width
@@ -17,6 +17,7 @@ from src.variables import VARIABLES, validate_paddle_width
 
 @dataclass(frozen=True)
 class ValidationScenario:
+    """Reproducible initial ball and paddle state for one validation game."""
     seed: int
     duration: float
     paddle_width: float
@@ -25,6 +26,8 @@ class ValidationScenario:
     ball_vertical_direction: int
     ai_paddle_x: float
     cpu_paddle_x: float
+    ball_vx: float
+    ball_vy: float
 
 
 class EliteValidator:
@@ -44,7 +47,7 @@ class EliteValidator:
         steps_per_frame: int = 15,
         width: int | None = None,
         height: int | None = None,
-        target_unsaveable_rate: float | None = None,
+        difficulty: float | None = None,
     ):
         width = VARIABLES["WIDTH"] if width is None else width
         height = VARIABLES["HEIGHT"] if height is None else height
@@ -71,9 +74,11 @@ class EliteValidator:
         self.serve_geometry = ServeGeometry(
             width, height, paddle_width, PADDLE_HEIGHT, speed,
             BALL_WIDTH, BALL_HEIGHT, PlayZone.ball_speed_magnitude,
-            target_unsaveable_rate=(VARIABLES["TARGET_UNSAVEABLE_RATE"] if target_unsaveable_rate is None
-                                    else target_unsaveable_rate),
+            difficulty=VARIABLES["DIFFICULTY"] if difficulty is None else difficulty,
         )
+        # Fail before an output directory or rendered window is created.
+        spawn_bounds(self.serve_geometry, -1)
+        spawn_bounds(self.serve_geometry, 1)
 
     def scenarios_for(self, generation: int) -> list[ValidationScenario]:
         rng = random.Random(self.seed + generation * 1_000_003)
@@ -81,17 +86,19 @@ class EliteValidator:
         for index in range(self.games):
             half_paddle = self.paddle_width / 2
             direction = rng.choice((-1, 1))
-            bounds = spawn_bounds(self.serve_geometry, direction)
+            serve = sample_serve(self.serve_geometry, direction, rng)
             scenarios.append(
                 ValidationScenario(
                     seed=self.seed + generation * self.games + index + 1,
                     duration=rng.uniform(*self.duration_range),
                     paddle_width=self.paddle_width,
-                    ball_x=rng.uniform(bounds.x_min, bounds.x_max),
-                    ball_y=rng.uniform(bounds.y_min, bounds.y_max),
+                    ball_x=serve.x,
+                    ball_y=serve.y,
                     ball_vertical_direction=direction,
                     ai_paddle_x=rng.uniform(half_paddle, self.width - half_paddle),
                     cpu_paddle_x=rng.uniform(half_paddle, self.width - half_paddle),
+                    ball_vx=serve.vx,
+                    ball_vy=serve.vy,
                 )
             )
         return scenarios
@@ -105,7 +112,8 @@ class EliteValidator:
         zone = game.zones[0]
         zone.ball.pos_x = scenario.ball_x
         zone.ball.pos_y = scenario.ball_y
-        zone.ball.speed.y = abs(zone.ball.speed.y) * scenario.ball_vertical_direction
+        zone.ball.speed.x = scenario.ball_vx
+        zone.ball.speed.y = scenario.ball_vy
         zone.ai_paddle.pos_x = scenario.ai_paddle_x
         zone.cpu_paddle.pos_x = scenario.cpu_paddle_x
         zone.reset_serve_counters()
@@ -216,7 +224,7 @@ class EliteValidationRun:
                 speed=self.validator.speed,
                 steps_per_frame=self.validator.steps_per_frame,
                 paddle_width=scenario.paddle_width,
-                target_unsaveable_rate=self.validator.serve_geometry.target_unsaveable_rate,
+                difficulty=self.validator.serve_geometry.difficulty,
             )
         else:
             self.game.configure_epoch(
@@ -227,7 +235,7 @@ class EliteValidationRun:
                 generation=self.generation,
                 validation_scenario=self.scenario_index + 1,
                 validation_count=self.validator.games,
-                target_unsaveable_rate=self.validator.serve_geometry.target_unsaveable_rate,
+                difficulty=self.validator.serve_geometry.difficulty,
             )
             # A single-player display lock keeps draw cadence out of the scenario RNG stream.
             self.game._display_player = self.player

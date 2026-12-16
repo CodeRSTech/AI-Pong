@@ -5,9 +5,11 @@ Visualize the elite from a saved run or a specified PyTorch checkpoint.
 import argparse
 from pathlib import Path
 
+from src.components.serves import spawn_bounds
 from src.ga.player import IndividualPlayer
 from src.game import Game
 from src.utils import logger
+from src.variables import VARIABLES, validate_difficulty
 
 
 def find_latest_checkpoint(runs_dir: Path = Path("runs")) -> Path:
@@ -46,13 +48,25 @@ def create_parser() -> argparse.ArgumentParser:
                         help="training runs root to search (default: runs)")
     parser.add_argument("--no-sound", action="store_true",
                         help="disable generated gameplay sound effects")
+    parser.add_argument("--difficulty", type=float, default=VARIABLES["DIFFICULTY"],
+                        help="serve difficulty from 0 (easiest) to 10 (default: 7.5)")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = create_parser().parse_args(argv)
+    parser = create_parser()
+    args = parser.parse_args(argv)
+    try:
+        validate_difficulty(args.difficulty)
+    except ValueError as exc:
+        parser.error(str(exc))
     players = [load_player(args.checkpoint, args.runs_dir)]
-    game = Game(players, timeout=-1, sound_enabled=not args.no_sound)
+    game = Game(players, timeout=-1, sound_enabled=not args.no_sound, difficulty=args.difficulty)
+    geometry = game.zones[0].serve_geometry
+    requested = 1 - args.difficulty / 10
+    effective = spawn_bounds(geometry, 1).effective_serve_forgiveness
+    if effective < requested - 1e-12:
+        logger.warning("Serve forgiveness is clamped to {:.2%} by the court geometry.", effective)
     game.display_score = True
     try:
         game.start()
