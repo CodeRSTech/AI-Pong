@@ -32,6 +32,16 @@ def create_assets(root):
         (assets / name).write_text(f"asset {name}")
 
 
+def test_deploy_waits_for_artifact_build_job():
+    workflow = WORKFLOW.read_text()
+    build, deploy = workflow.split("\n  deploy:\n", 1)
+
+    assert "\n  build:\n" in build
+    assert "uses: actions/upload-pages-artifact@v3" in build
+    assert "    needs: build\n" in deploy
+    assert "uses: actions/deploy-pages@v4" in deploy
+
+
 def test_assembly_publishes_homepage_and_docs(tmp_path, assembly_script):
     create_assets(tmp_path)
     (tmp_path / "index.html").write_text("AI-Pong homepage")
