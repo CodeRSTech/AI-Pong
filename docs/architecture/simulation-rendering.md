@@ -5,26 +5,34 @@
     provides the rendered window, event loop, and drawing API; it is not the
     neural-network or genetic-algorithm library.
 
-`Game` has `PlayZone` per individual and, all PlayZones run in parallel. 
+## Game and PlayZone
 
-At each step, the game gathers fresh observations, predicts actions,
-and advances the paddles, ball, collisions and scoring normally. 
+`Game` has `PlayZone` per individual, which is like an isolated container for a game. 
 
-Active zones
-are batched for inference, i.e. they all think together independently. 
+All PlayZones run in parallel simultaneously, but only one is rendered. 
+
+At each step, the game puts live data through the network and decides the paddle's moves. 
+
+Active zones are batched for inference, i.e. they all think independently at once. 
 
 Each generation is run for `TIME_OUT` seconds.`
 
 ???+ info "Note on `TIME_OUT`"
     `TIME_OUT` ends an epoch after its configured normal-time budget, not after a fixed number of physical steps per player.
 
+## Fast-forward
 The version 1 fast-forward policy measures the angle from horizontal. At 30°
-or steeper the multiplier is 1×; it increases linearly to 5× at 0°. Each
-physical step consumes the reciprocal of its current multiplier from that
-zone's fractional normal-time credit, with at most five physical steps per
-tick. The angle is recalculated after every physical step, including collisions
-and serves. Credit is reset at every epoch or validation scenario. The ball's
-velocity and the network's observations are not multiplied. An almost
+or steeper the multiplier is 1; it increases linearly to 5× at 0°. 
+
+Time taken by a step is inversely proportional to its current multiplier from that
+zone's fractional normal-time credit, with <= 5 steps per
+tick. The angle is recalculated after every step, including collisions
+and serves. 
+
+Credit is reset at every epoch or validation scenario. 
+
+The ball's
+velocity and the network's observations are **not** multiplied. An almost
 horizontal trajectory can still take a long time even at the 5× limit.
 
 The rendered window draws one representative play zone and its neural
