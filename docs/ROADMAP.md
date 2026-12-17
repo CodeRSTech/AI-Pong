@@ -9,7 +9,7 @@ This roadmap summarizes the project's planned work. Priorities may change as the
 | 2 | Reproducible runs, correctness, and a training CLI | Complete | [Training tips](training.md) |
 | 3 | Arcade visuals and effects | Complete | [Architecture](architecture/simulation-rendering.md) |
 | 4 | Sound effects | Complete | [Architecture](architecture/simulation-rendering.md) |
-| 5 | Lightweight browser demo | Planned | [README feature tracker](https://github.com/CodeRSTech/AI-Pong#feature-tracker) |
+| 5 | Lightweight browser demo | Available with a legacy two-output model; three-output support planned | [Web demo](web-demo.md) |
 | 6 | Release process and distribution | Planned | [Changelog](https://github.com/CodeRSTech/AI-Pong/blob/main/CHANGELOG.md) |
 
 The evolutionary design and current gameplay rules are described in the [architecture](architecture/index.md) and [fitness](fitness.md) guides. Proposed changes should be discussed in an issue before substantial work begins.
@@ -21,7 +21,9 @@ The following code-level TODOs were moved here for filing as focused GitHub issu
 - Revisit CPU paddle tracking so its response is more adaptive to the ball's distance and trajectory.
 - Constrain respawn coordinates to a centered safe area that keeps the ball in play.
 
-## Proposed mutually exclusive actions (assessment required)
+<a id="proposed-mutually-exclusive-actions-assessment-required"></a>
+
+## Three-output follow-up (assessment required)
 
 The Python network now has independent Left, Stay and Right outputs. Stay
 overrides both directions; otherwise both or neither direction means no

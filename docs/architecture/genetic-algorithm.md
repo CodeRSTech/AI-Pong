@@ -20,15 +20,11 @@ through the flattened weight tensors.
 
 ![Two-point crossover inheritance. Node colors show the parent supplying each neuron's bias; edge colors show the parent supplying each weight. The strip shows the exact concatenated output-neuron interval.](../images/two-point-crossover.svg)
 
-The clip highlights the half-open interval `[3, 12)` in the ordered list of
-layer-output neurons, separates copied segments, transports the donor segments
-into new children while leaving the parents intact, and then colors the children's
-biases and weights by their source parent (cyan for A, green for B). Input
-observations are not inherited parameters. For illustration, both children
-use the same cut points; the GA samples cut points independently for each
-actual crossover call. The parameter colors are checked against children
-produced by the real crossover function. Mutation occurs afterward and is
-not shown.
+The diagram illustrates the half-open interval `[3, 12)` in the ordered list
+of layer-output neurons. Input observations are not inherited parameters.
+For illustration, both children use the same cut points; the GA samples cut
+points independently for each actual crossover call. Mutation occurs afterward
+and is not shown.
 
 The offspring are reset and mutated. Each network parameter independently
 has a 0.1 probability of receiving Gaussian noise scaled by 0.2. Offspring

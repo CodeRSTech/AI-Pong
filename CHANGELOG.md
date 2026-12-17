@@ -9,17 +9,13 @@ Notable project changes are recorded here. This changelog may not include every 
 - Reduce intermittent GitHub Pages deployment failures by separating artifact
   upload and deployment into dependent jobs.
 
-## 3.0.0 - 2026-12-17
-
-See the [2.1.0 release notes](docs/releases/2.1.0.md) for migration guidance,
-fitness variants, timing changes, and compatibility details.
-
 ### Changed
 
-- Added `--fitness score-priority`, an experimental score-first function with
-  bounded return and CPU-calibrated movement tie-breakers. The existing
-  `legacy` function remains the default. Run telemetry identifies the chosen
-  variant; fitness values are not comparable and checkpoint shapes are unchanged.
+- Added `--fitness score-priority`, now the default for CLI and Python
+  training. The score-first function uses bounded return and CPU-calibrated
+  movement tie-breakers; `--fitness legacy` selects the previous formula.
+  Run telemetry identifies the variant; fitness values are not comparable and
+  checkpoint shapes are unchanged. Improved performance is not established.
 - Rendered training now uses the same fixed simulation timestep as headless
   training and validation. Slow rendering may take longer in wall-clock time.
 - Replaced the estimated 1% unsaveable-serve target with `DIFFICULTY`
@@ -32,6 +28,11 @@ fitness variants, timing changes, and compatibility details.
   new default with a warning and are not directly comparable. Validation
   scenarios now include ball velocity; seeded scenarios change, but network
   checkpoint shapes are unchanged.
+- Updated documentation for current commands, compatibility, and workflows,
+  with clearer navigation and focused Material callouts.
+
+See the [compatibility guide](docs/releases/2.1.0.md) for migration guidance,
+fitness variants, timing changes, and compatibility details.
 
 ## 2.0.0 - 2026-12-14
 

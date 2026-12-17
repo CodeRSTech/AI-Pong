@@ -7,20 +7,19 @@
 
 ## Game and PlayZone
 
-`Game` has `PlayZone` per individual, which is like an isolated container for a game. 
+`Game` owns one isolated `PlayZone` per individual. Active zones advance
+together and their observations are batched for inference, while each network
+independently selects its paddle's action. Only one zone is rendered.
 
-All PlayZones run in parallel simultaneously, but only one is rendered. 
-
-At each step, the game puts live data through the network and decides the paddle's moves. 
-
-Active zones are batched for inference, i.e. they all think independently at once. 
-
-Each generation is run for `TIME_OUT` seconds.`
+Each generation runs for its configured `TIME_OUT` budget.
 
 ???+ info "Note on `TIME_OUT`"
-    `TIME_OUT` ends an epoch after its configured normal-time budget, not after a fixed number of physical steps per player.
+    `TIME_OUT` ends a generation after its normal-time budget, not after a
+    fixed number of physical steps per player. Fast-forward can give zones
+    different numbers of physical steps.
 
 ## Fast-forward
+
 The version 1 fast-forward policy measures the angle from horizontal. At 30°
 or steeper the multiplier is 1; it increases linearly to 5× at 0°. 
 

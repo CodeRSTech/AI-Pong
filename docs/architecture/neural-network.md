@@ -10,21 +10,16 @@ order. Stay overrides both directions. Otherwise, exactly one active direction
 moves the paddle; both or neither leave it still. The network panel highlights
 the effective action, including Stay when directions conflict or are absent.
 
-Older two-output Python checkpoints are incompatible and must be retrained.
-The [homepage browser demo](../web-demo.md) temporarily retains its legacy
-two-output model and action rules.
+!!! warning "Checkpoint compatibility"
+    Older two-output Python checkpoints are incompatible and require
+    retraining. The [homepage browser demo](../web-demo.md) still uses its
+    legacy two-output model and action rules.
 
 ![The current network topology, input labels, layer sizes, and activations.](../images/neural-network.svg)
 
-The clip carries seven illustrative normalized inputs into the network, focuses
-on an actual neuron's weighted contributions, bias, sum and activation, and then
-propagates signals through the actual PyTorch model. Positive values are blue,
-negative values are pink/coral, and zero is neutral; cyan/green remain portfolio
-accents and crossover donor colors, not activation signs. It displays the computed
-activations and applies the sigmoid output threshold to obtain a paddle
-action. This is a freshly initialized network with seed `334`, **not a trained
-elite or a gameplay performance demonstration**. Previously rendered clips
-may show the historical two-output architecture.
+The diagram shows the current topology. Planned animations will explain
+weighted contributions, activations, and action thresholds; the repository
+does not yet provide a scene-rendering CLI or current gameplay clips.
 
 The model is implemented with PyTorch's `nn.Linear` layers.
 `BatchedPopulationBrain` stacks the individuals' weights and
@@ -63,5 +58,5 @@ provenance is explicitly marked `unknown`. The capture command requires a
 specific checkpoint; it never selects the latest file from `runs/` and does
 not change training or physics. See
 [regenerating the diagrams and animations](animation-pipeline.md) for the
-exact commands, and [capturing gameplay traces](animation-pipeline.md#capturing-a-gameplay-trace)
+available commands, and [capturing gameplay traces](animation-pipeline.md#capturing-a-gameplay-trace)
 for provenance and quality details.

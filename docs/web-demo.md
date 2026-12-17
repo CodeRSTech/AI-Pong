@@ -5,8 +5,12 @@ network controls the green/right paddle against the CPU's cyan/left paddle.
 It does **not** train, mutate, or select a population, and the checkpoint's
 performance is not a guarantee of reliability.
 
-The browser temporarily retains the legacy **7 → 10 → 8 → 2** model, rather
-than the current three-output Python model. It uses seven normalized observations,
+!!! warning "Separate browser model"
+    The browser retains the legacy **7 → 10 → 8 → 2** model, rather than the
+    current three-output Python model. Current training checkpoints cannot be
+    exported for the browser.
+
+The browser uses seven normalized observations,
 tanh/ReLU/sigmoid layers, and two actions thresholded strictly above 0.5. Both active
 actions cancel each other; neither active action leaves the paddle still.
 Simulation uses the original 476 x 500 coordinates and is rotated only for

@@ -149,11 +149,11 @@ class IndividualPlayer:
         self.current_win_streak += 1
         self.scores['Winning Streak'] = max(self.max_win_streak, self.current_win_streak)
 
-    def calculate_fitness(self, variant: str = "legacy") -> float:
+    def calculate_fitness(self, variant: str = "score-priority") -> float:
         """Calculate fitness using the requested variant.
 
         Args:
-            variant: ``legacy`` (default) or experimental ``score-priority``.
+            variant: ``score-priority`` (default) or ``legacy``.
 
         Returns:
             Numeric fitness, also stored with its decomposition on the player.

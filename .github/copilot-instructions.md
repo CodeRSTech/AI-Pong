@@ -120,6 +120,15 @@ anchors, labeling planned-vs-implemented features honestly). Headings are
 linked to from `README.md` and other docs pages by exact anchor text; update
 every link if you reword or move a heading.
 
+Make documentation useful for quick lookup: use descriptive headings, concise
+paragraphs, tables where appropriate, and copy-pasteable examples with their
+prerequisites, shell, and any placeholders identified. For MkDocs pages,
+consider Material admonitions for distinct notes, warnings, recommendations,
+and optional detail. Choose the type by intent, not decoration: `!!!` is
+always visible, `???+` is collapsible and initially open, and `???` is
+initially closed. Give callouts descriptive titles, keep essential warnings
+visible, and leave ordinary narrative in prose.
+
 ## Changelog and releases
 
 - Update `CHANGELOG.md` under `Unreleased` in the same change as notable

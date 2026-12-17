@@ -1,5 +1,46 @@
 # Training tips
 
+Start a bounded headless run from the repository root:
+
+```bash
+python -m src.train --population 20 --generations 1 --validation-games 2
+```
+
+The terminal reports the new timestamped run directory under `runs/`. Use
+`python -m src.main` for rendered training or `python -m src.tester` to watch
+the latest saved elite. All three commands require the project dependencies.
+
+## Command reference
+
+Both training commands accept the options below. Use `--help` for the
+authoritative description and argument validation.
+
+| Option | Default | Purpose |
+|---|---:|---|
+| `--population` | `200` | Individuals per generation; minimum 2. |
+| `--generations` | unlimited | Stop after this many generations. |
+| `--seed` | `334` | Seed Python, NumPy, and PyTorch. |
+| `--timeout` | `12` | Positive generation duration in normal-time seconds. |
+| `--output-dir` | `runs` | Root for timestamped run directories. |
+| `--fps` | `144` | Base update rate. |
+| `--speed` | `2.5` | Update-rate and paddle speed multiplier. |
+| `--steps-per-frame` | `15` | Normal-time ticks per rendered update. |
+| `--torch-threads` | `1` | PyTorch CPU intra-op threads. |
+| `--validation-games` | `2` | Fresh elite-validation scenarios per generation. |
+| `--difficulty` | `7.5` | Serve difficulty from 0 to 10. |
+| `--fitness` | `score-priority` | Select `score-priority` or `legacy`. |
+| `--no-verbose-logs` | off | Disable per-individual and GA lineage artifacts. |
+
+Rendered training additionally accepts `--no-sound`. The tester accepts
+`--checkpoint`, `--runs-dir`, `--difficulty`, and `--no-sound`; see
+`python -m src.tester --help`.
+
+!!! warning "Checkpoint compatibility"
+    Current Python training produces three-output checkpoints. Older
+    two-output Python checkpoints require retraining; the browser demo
+    intentionally still uses its separate legacy model. Checkpoints cannot
+    resume an evolution run.
+
 ## Generation timeout
 
 `TIME_OUT` in `src/variables.py` defaults to 12 seconds per generation. Increase it if players need more time to rally and score. `-1` means no timeout for an interactive `Game`; training commands require a finite positive timeout.
@@ -15,9 +56,10 @@ Mutation settings are currently code constants rather than CLI options: offsprin
 ## Fitness function
 
 Both training commands offer two selectable [fitness functions](fitness.md):
-`--fitness legacy` is the default, while `--fitness score-priority` selects
-the experimental score-first variant. The run settings record the choice.
-For example:
+`--fitness score-priority` is the default; pass `--fitness legacy` to select
+the previous formula. Run settings record the choice. The score-priority
+variant is the current default, but its performance improvement is not yet
+established. For example:
 
 ```powershell
 python -m src.train --population 250 --generations 50 --fitness score-priority
@@ -177,7 +219,11 @@ Run `python -m src.tester` to load the newest run directory containing an elite 
 
 ## Validation target
 
-**Recommended:** use `--validation-games 20` or a higher count when assessing an elite's reliability. The default of 2 is intended for quick developmental feedback; a green indicator from such a small suite is not a robust assessment. Larger suites take longer, especially when rendered, and still do not guarantee performance on every possible scenario.
+???+ tip "Use a larger validation suite for assessment"
+    Use `--validation-games 20` or more when assessing an elite's reliability.
+    The default of 2 is for quick feedback; a green indicator from such a
+    small suite is not robust evidence. Larger suites take longer, especially
+    when rendered, and cannot guarantee performance on every scenario.
 
 ```console
 python -m src.main --validation-games 20
@@ -218,20 +264,20 @@ version's three-output evaluator.
     currently be launched from the Actions tab. The local evaluator remains
     supported; this update does not restore hosted training.
 
-Previously downloaded `headless-benchmark-...` artifacts use the following
-layout. For local evaluation, the contents of `results/` are written directly
-to the specified output directory; workflow command/training logs are not
-created by the evaluator.
+??? info "Historical hosted artifact layout"
+    Previously downloaded `headless-benchmark-...` artifacts use this layout.
+    Local evaluation writes the contents of `results/` directly to the
+    specified output directory; it does not create workflow logs.
 
-| Artifact | Contents |
-|---|---|
-| `training/<timestamp>/` | Original settings, metrics, validation results, elite and per-generation checkpoints |
-| `results/benchmark.csv` | Per-generation wins, losses, ties, rates, aggregate scores, mean score difference and checkpoint SHA-256 |
-| `results/scenarios.jsonl` | Initial scenario parameters and outcomes for every checkpoint and game |
-| `results/win-rate.svg`, `results/score-difference.svg` | Learning curves against the fixed suite |
-| `results/provenance.json`, `results/requirements-freeze.txt` | Seeds, settings, evaluation revision, environment, benchmark command and installed package versions |
-| `results/complete.json` | Completion marker and expected generation and game counts |
-| `commands.txt`, `training.log`, `benchmark.log` | Actual workflow commands and logs |
+    | Artifact | Contents |
+    |---|---|
+    | `training/<timestamp>/` | Original settings, metrics, validation results, elite and per-generation checkpoints |
+    | `results/benchmark.csv` | Per-generation wins, losses, ties, rates, aggregate scores, mean score difference and checkpoint SHA-256 |
+    | `results/scenarios.jsonl` | Initial scenario parameters and outcomes for every checkpoint and game |
+    | `results/win-rate.svg`, `results/score-difference.svg` | Learning curves against the fixed suite |
+    | `results/provenance.json`, `results/requirements-freeze.txt` | Seeds, settings, evaluation revision, environment, benchmark command and installed package versions |
+    | `results/complete.json` | Completion marker and expected generation and game counts |
+    | `commands.txt`, `training.log`, `benchmark.log` | Actual workflow commands and logs |
 
 Win rate counts only games in which the AI scores more than the CPU; ties are
 not wins. Score difference is AI points minus CPU points, averaged over games.
@@ -277,7 +323,7 @@ trusted checkpoints.
 
 ## Command-line examples
 
-```bash
+```powershell
 python -m src.train --population 100 --generations 50 --seed 12
 python -m src.train --timeout 30 --output-dir D:\training-runs
 python -m src.main --fps 60 --speed 1.5 --steps-per-frame 4

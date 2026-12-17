@@ -37,8 +37,8 @@ def add_training_arguments(parser: argparse.ArgumentParser) -> None:
                         help="disable per-individual and GA lineage artifacts")
     parser.add_argument("--difficulty", type=float, default=VARIABLES["DIFFICULTY"],
                         help="serve difficulty from 0 (easiest) to 10 (default: 7.5)")
-    parser.add_argument("--fitness", choices=FITNESS_VARIANTS, default="legacy",
-                        help="fitness function: legacy (default) or experimental score-priority")
+    parser.add_argument("--fitness", choices=FITNESS_VARIANTS, default="score-priority",
+                        help="fitness function: score-priority (default) or legacy")
 
 
 def validate_arguments(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:

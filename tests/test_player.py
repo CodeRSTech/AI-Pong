@@ -108,7 +108,7 @@ def test_fitness_rejects_scores_that_cannot_preserve_numeric_order():
         player.calculate_fitness("score-priority")
 
 
-def test_legacy_fitness_preserves_original_formula_and_is_default():
+def test_legacy_fitness_preserves_original_formula_when_selected():
     player = IndividualPlayer()
     player.scores.update({
         "Player": 3, "CPU": 0, "Left Moves": 600, "Right Moves": 400,
@@ -117,9 +117,22 @@ def test_legacy_fitness_preserves_original_formula_and_is_default():
     expected = ((3 * 17 + 1000 * np.tanh(1) * 2 ** (2 * 400 / 600)
                  + 10 * (10 / 9) * 2 + 4 * 2.5 + 5 * np.tanh(3 / 5))
                 * (3 + 1) ** 2 * 1.03)
-    assert player.calculate_fitness() == pytest.approx(expected)
+    assert player.calculate_fitness("legacy") == pytest.approx(expected)
     assert player.fitness_variant == "legacy"
     assert "1.03000000 <victory>" in player.get_scores()
+
+
+def test_score_priority_fitness_is_direct_call_default():
+    player = IndividualPlayer()
+    player.scores.update({"Player": 2, "CPU": 1})
+    default_fitness = player.calculate_fitness()
+    default_parts = player.fitness_decomposition.copy()
+    assert player.fitness_variant == "score-priority"
+
+    explicit_player = IndividualPlayer()
+    explicit_player.scores.update({"Player": 2, "CPU": 1})
+    assert explicit_player.calculate_fitness("score-priority") == pytest.approx(default_fitness)
+    assert explicit_player.fitness_decomposition == default_parts
 
 
 def test_invalid_fitness_variant_is_rejected():

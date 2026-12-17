@@ -14,7 +14,7 @@ Match them when adding or editing pages instead of introducing a new style.
   `releases/`) with a landing `index.md` or topic-named files, rather than one
   long page. Cross-link between them with relative Markdown links
   (`[text](../other-folder/page.md)`), not absolute site URLs.
-- The API reference under `api/` (nav label "API Reference") is generated at
+- The API reference under `reference/api/` (nav label "API Reference") is generated at
   build time by `scripts/docs_reference.py` from docstrings in `src/`. Do not
   hand-edit those pages or add files under `docs/api/` or `docs/reference/`;
   edit the source docstrings instead.
@@ -29,9 +29,20 @@ at it in the same change.
 
 ## Prose conventions
 
-- Use MkDocs Material admonitions for supplementary notes and callouts, for
-  example `???+ tip "Title"` (collapsible, expanded by default) or
-  `???+ info "Title"`, followed by an indented body.
+- Write for quick lookup: introduce the purpose, use descriptive headings and
+  short paragraphs, and link related explanations rather than repeating them.
+- Consider Material admonitions when a warning, recommendation, context, or
+  optional detail deserves separation. Choose their type for meaning, not
+  color: `warning` for compatibility risks, `note` or `info` for context,
+  `tip` for recommendations, and `example` for demonstrations.
+  Use `!!!` for an always-visible block, `???+` for a collapsible block open
+  by default, and `???` for optional detail initially closed. Keep critical
+  warnings visible, give each callout a descriptive title, and indent its body.
+  Keep ordinary narrative in prose rather than wrapping every paragraph.
+- Make task examples copy-pasteable where possible. Identify prerequisites,
+  shell and platform requirements, and values that must be replaced; show the
+  expected outcome when it aids verification. Material's code-copy button
+  works on fenced code blocks.
 - Use Markdown tables for structured, scannable data: CLI settings and their
   defaults, fitness terms and their purpose, scene names and what they
   explain. Prefer a table over a bulleted list once there are two or more

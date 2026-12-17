@@ -6,7 +6,7 @@
 
 AI-Pong uses a genetic algorithm to evolve neural networks that play Pong. Each generation evaluates a population in parallel with batched PyTorch inference; Arcade displays the current population's representative game and network.
 
-**Documentation:** [AI-Pong homepage](https://coderstech.github.io/AI-Pong/) | [Read the AI-Pong docs](https://coderstech.github.io/AI-Pong/docs/) | [Release 2.1.0 details](docs/releases/2.1.0.md)
+**Documentation:** [AI-Pong homepage](https://coderstech.github.io/AI-Pong/) | [Read the AI-Pong docs](https://coderstech.github.io/AI-Pong/docs/) | [Compatibility and migration](docs/releases/2.1.0.md)
 
 ![AI-Pong demo](assets/demo.gif)
 
@@ -49,16 +49,18 @@ zero is neutral. These meanings are separate from the cyan/green donor palette.
 
 ### Source-driven gameplay animation modules
 
-Three optional Manim scenes explain a **single recorded decision** in separate
-clips: gameplay state to the seven normalized observations; those observations
+Three Manim scene definitions are intended to explain a **single recorded
+decision**: gameplay state to the seven normalized observations; those observations
 through the actual network and sigmoid action thresholds; and the selected
-action through the real paddle movement and following simulation states. All
-three read the same trace and decision index. The trace includes the selected
+action through paddle movement and following simulation states. The definitions
+use the same trace and decision index. The trace includes the selected
 checkpoint's SHA-256, network weights/biases once, each decision's state,
 observations, activations, actions, and post-step state.
 
 Capture only from an explicitly supplied checkpoint; this command does not
 search `runs/`, select a changing elite, or substitute a fresh random model:
+replace the example paths with an existing compatible checkpoint, an output
+path, and, if supplied, a validation JSON file.
 
 ```powershell
 python -m scripts.capture_gameplay_trace --checkpoint D:\models\selected-generation.pt --seed 42 --steps 90 --run-id selected-run --generation 12 --validation-json D:\animation-work\validation-summary.json --output D:\animation-work\gameplay-trace.json
@@ -69,14 +71,13 @@ generation, or validation provenance is unavailable, it is recorded as
 `unknown`; the checkpoint hash and capture settings are still recorded. The
 trace step delta defaults to the rendered game's configured timing and can be
 overridden with `--step-delta`. Capture is bounded to 1–1000 decisions, uses
-`Game.step`, and restores Python, NumPy, and PyTorch RNG state after recording.
+`Game.step_physical` without fast-forward scheduling, and restores Python,
+NumPy, and PyTorch RNG state after recording.
 Single-network cached outputs are checked against batched gameplay inference.
 
-Render all three from the same trace and chosen decision:
-
-```powershell
-.\.venv\Scripts\python.exe -m scripts.render_animations --scenes observations network-actions actions-execution --trace D:\animation-work\gameplay-trace.json --decision-index 12 --quality l --output-dir D:\animation-work\preview
-```
+The repository does not yet include a scene-rendering CLI. Trace capture and
+scene definitions are available; rendering and publishing the three clips
+remain future work.
 
 Use an explicit checkpoint copy and inspect preview frames before choosing a
 decision or publishing media. The example is presentation selection, not a
@@ -122,13 +123,11 @@ not imply that validation success stops training or that the displayed player
 is necessarily the fitness winner. This lifecycle animation is planned, not
 delivered.
 
-**Animated explanations:** watch the
-[network forward pass](https://coderstech.github.io/AI-Pong/docs/architecture/neural-network/#modular-gameplay-explanations)
-and [two-point crossover](https://coderstech.github.io/AI-Pong/docs/architecture/genetic-algorithm/#selection-crossover-and-mutation)
-in the architecture guide. These are illustrative, source-driven examples,
-not footage of a trained elite. See the
-[rendering instructions](docs/architecture/animation-pipeline.md#regenerating-the-diagrams)
-to regenerate the clips with optional Manim tooling.
+**Source-driven explanations:** see the
+[network guide](docs/architecture/neural-network.md) and
+[crossover guide](docs/architecture/genetic-algorithm.md) for generated
+static diagrams. See the [animation pipeline](docs/architecture/animation-pipeline.md)
+for available trace capture and planned rendering.
 
 <!-- Image placeholders: replace these notes with captured assets when available. -->
 > **Gameplay screenshot placeholder:** Add a capture of the rendered court during training.
@@ -176,7 +175,7 @@ To watch a saved elite model, run:
 python -m src.tester
 ```
 
-Each run creates a timestamped folder under `runs/` containing settings, per-generation metrics, validation results, and checkpoints. Two [fitness functions](docs/fitness.md) are available: `--fitness legacy` (default) and the experimental `--fitness score-priority`. Use `python -m src.train --help` or `python -m src.main --help` to see CLI options. `python -m src.tester` loads the latest run's elite; use `--checkpoint` to select a specific model.
+Each run creates a timestamped folder under `runs/` containing settings, per-generation metrics, validation results, and checkpoints. Two [fitness functions](docs/fitness.md) are available: `--fitness score-priority` (default) and `--fitness legacy` (previous formula). The run settings record the selected function. Use `python -m src.train --help` or `python -m src.main --help` to see CLI options. `python -m src.tester` loads the latest run's elite; use `--checkpoint` to select a specific model.
 
 The saved elite is overwritten with each generation's fitness winner before
 validation; it is not a best-ever model, guaranteed to meet the validation
@@ -238,7 +237,7 @@ Install the development extras with `python -m pip install -e ".[dev]"`, then ru
 | Headless fixed-scenario benchmark and downloadable learning curves         | Available       |
 | Gameplay demo GIF                                                         | Available       |
 
-To add the demo, record a short gameplay session (showing both the play area and network panel), trim it to a few seconds, resize/optimize it as a GIF, and save it as `assets/demo.gif`. Then replace the demo-capture comment near the top of this README with an image link to that file.
+The existing demo GIF predates the current three-output policy.
 
 ## Website and documentation publishing
 
@@ -252,8 +251,15 @@ Before the first deployment, configure **Settings → Pages → Build and
 deployment → Source** to **GitHub Actions**. No cross-repository token is
 needed.
 
-To preview the docs locally, install `mkdocs` and `mkdocs-bootswatch`, then run
-`mkdocs serve` from the repository root.
+To preview the docs locally, install the docs dependencies and serve the site
+from the repository root:
+
+```bash
+python -m pip install -r requirements-docs.txt
+python -m mkdocs serve
+```
+
+Manual deployment builds only when dispatched from the `main` branch.
 
 ## Contributing
 

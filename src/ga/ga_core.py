@@ -66,7 +66,7 @@ class GeneticAlgorithm:
         sound_enabled: bool = True,
         verbose_logging: bool = True,
         difficulty: float | None = None,
-        fitness_variant: str = "legacy",
+        fitness_variant: str = "score-priority",
     ):
         if len(population) < 2:
             raise ValueError("The genetic algorithm requires at least two individuals.")

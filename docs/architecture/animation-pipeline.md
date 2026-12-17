@@ -1,8 +1,8 @@
 # Animation pipeline
 
-AI-Pong's documentation diagrams and example gameplay clips are generated from
-the live model and from explicitly captured simulation traces, never invented
-or hand-drawn. This page covers both the static diagram generator and the
+AI-Pong's committed documentation diagrams are generated from the live model.
+Gameplay traces can be captured for planned animations. This page covers the
+static diagram generator and the
 gameplay-trace/animation workflow described in
 [Neural network](neural-network.md#modular-gameplay-explanations).
 

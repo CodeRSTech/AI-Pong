@@ -45,7 +45,8 @@ def test_rendered_runner_is_the_main_default():
 @pytest.mark.parametrize("module", [main, train])
 def test_training_cli_selects_fitness_variant(module):
     parser = module.create_arg_parser()
-    assert parser.parse_args([]).fitness == "legacy"
+    assert parser.parse_args([]).fitness == "score-priority"
+    assert parser.parse_args(["--fitness", "legacy"]).fitness == "legacy"
     assert parser.parse_args(["--fitness", "score-priority"]).fitness == "score-priority"
     with pytest.raises(SystemExit):
         parser.parse_args(["--fitness", "unknown"])
@@ -54,6 +55,11 @@ def test_training_cli_selects_fitness_variant(module):
 def test_genetic_algorithm_rejects_unknown_fitness_variant():
     with pytest.raises(ValueError, match="Unknown fitness variant"):
         GeneticAlgorithm([IndividualPlayer(), IndividualPlayer()], fitness_variant="unknown")
+
+
+def test_genetic_algorithm_defaults_to_score_priority():
+    ga = GeneticAlgorithm([IndividualPlayer(), IndividualPlayer()])
+    assert ga.fitness_variant == "score-priority"
 
 
 def test_validation_defaults_to_two_games_and_accepts_larger_suites():
@@ -157,7 +163,7 @@ def test_training_only_enables_sound_for_unmuted_rendered_runs(
     assert run_training(args, render=render) == 0
     assert captured["sound_enabled"] is expected
     assert captured["difficulty"] == 6.25
-    assert captured["fitness_variant"] == "legacy"
+    assert captured["fitness_variant"] == "score-priority"
 
 
 @pytest.mark.parametrize(("module", "render"), [(main, True), (train, False)])
@@ -177,6 +183,25 @@ def test_training_passes_selected_fitness_to_ga(monkeypatch, module, render):
     args = module.create_arg_parser().parse_args(["--population", "2", "--fitness", "score-priority"])
     assert run_training(args, render=render) == 0
     assert seen == ["score-priority"]
+
+
+@pytest.mark.parametrize(("module", "render"), [(main, True), (train, False)])
+def test_training_can_explicitly_select_legacy_fitness(monkeypatch, module, render):
+    seen = []
+
+    class FakeGA:
+        def __init__(self, population, **kwargs):
+            seen.append(kwargs["fitness_variant"])
+            self.run_dir = "test-runs"
+
+        def start(self, generations):
+            pass
+
+    monkeypatch.setattr("src.training_cli.GeneticAlgorithm", FakeGA)
+    monkeypatch.setattr("src.training_cli.IndividualPlayer", object)
+    args = module.create_arg_parser().parse_args(["--population", "2", "--fitness", "legacy"])
+    assert run_training(args, render=render) == 0
+    assert seen == ["legacy"]
 
 
 def test_headless_cli_rejects_unbounded_timeout():

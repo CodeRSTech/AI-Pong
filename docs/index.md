@@ -15,15 +15,19 @@ python -m src.main
 
 ???+ info "Publishing this site"
 
-    The deployment workflow publishes this documentation under `/AI-Pong/docs/` and the project homepage under `/AI-Pong/` on pushes to `main` or manual dispatch. Before its first run, a repository maintainer must set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**.
+    The deployment workflow publishes this documentation under `/AI-Pong/docs/`
+    and the homepage under `/AI-Pong/` on pushes to `main` or manual dispatch
+    from `main`. Before its first run, set **Settings → Pages → Build and
+    deployment → Source** to **GitHub Actions**.
 
 ## Guides
 
 - [Architecture](architecture/index.md): population evaluation, neural network, simulation, and rendering.
 - [Homepage model demo](web-demo.md): browser inference and exporting future checkpoints.
-- [Fitness function](fitness.md): what the genetic algorithm rewards.
+- [Fitness functions](fitness.md): the score-priority default and previous
+  legacy formula.
 - [Training tips](training.md): timeouts, population size, and mutation.
-- [Release 2.1.0](releases/2.1.0.md): serve migration, fitness variants,
-  rendered timing, and compatibility.
+- [Compatibility and migration](releases/2.1.0.md): release and unreleased
+  serve changes, fitness variants, and rendered timing.
 - [Coordinate system](coordinates.md): simulation coordinates and Arcade rendering.
 - [Roadmap](ROADMAP.md): current project direction.

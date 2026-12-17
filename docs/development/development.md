@@ -107,7 +107,7 @@ mkdocs serve
 ```
 
 `mkdocs serve` watches `src/` as well as `docs/`, because the API reference
-pages under `api/` are generated from source docstrings by
+pages under `reference/api/` are generated from source docstrings by
 `scripts/docs_reference.py`. Before opening a pull request that changes
 documentation, run `mkdocs build --strict` locally to catch broken links or
 navigation entries before CI does.
