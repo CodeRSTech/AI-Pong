@@ -4,7 +4,10 @@ Notable project changes are recorded here. This changelog may not include every 
 
 ## Unreleased
 
-No unreleased changes.
+### Fixed
+
+- Reduce intermittent GitHub Pages deployment failures by separating artifact
+  upload and deployment into dependent jobs.
 
 ## 3.0.0 - 2026-12-17
 
