@@ -8,7 +8,7 @@ No unreleased changes.
 
 ## 3.0.0 - 2026-12-17
 
-See the [3.0.0 release notes](docs/releases/3.0.0.md) for migration guidance,
+See the [2.1.0 release notes](docs/releases/2.1.0.md) for migration guidance,
 fitness variants, timing changes, and compatibility details.
 
 ### Changed
