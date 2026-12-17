@@ -4,8 +4,21 @@ Notable project changes are recorded here. This changelog may not include every 
 
 ## Unreleased
 
+No unreleased changes.
+
+## 3.0.0 - 2026-12-17
+
+See the [3.0.0 release notes](docs/releases/3.0.0.md) for migration guidance,
+fitness variants, timing changes, and compatibility details.
+
 ### Changed
 
+- Added `--fitness score-priority`, an experimental score-first function with
+  bounded return and CPU-calibrated movement tie-breakers. The existing
+  `legacy` function remains the default. Run telemetry identifies the chosen
+  variant; fitness values are not comparable and checkpoint shapes are unchanged.
+- Rendered training now uses the same fixed simulation timestep as headless
+  training and validation. Slow rendering may take longer in wall-clock time.
 - Replaced the estimated 1% unsaveable-serve target with `DIFFICULTY`
   (`--difficulty`, default `7.5`), which sets idealized reaction slack for
   shared training, validation, and tester serves. The idealized model is not a

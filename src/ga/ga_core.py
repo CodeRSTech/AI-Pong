@@ -19,7 +19,7 @@ from time import perf_counter
 import numpy as np
 import torch
 
-from src.ga.player import IndividualPlayer
+from src.ga.player import FITNESS_VARIANTS, IndividualPlayer
 from src.ga.validation import EliteValidator
 from src.components.serves import spawn_bounds
 from src.fast_forward import FAST_FORWARD_POLICY
@@ -33,6 +33,7 @@ class GeneticAlgorithm:
 
     elite_factor = 0.1
     crossover_rate = 0.4
+    movement_calibration_generations = 5
     metric_fields = (
         "generation", "best_fitness", "mean_fitness", "median_fitness",
         "player_score", "cpu_score", "player_hits", "cpu_hits",
@@ -43,9 +44,11 @@ class GeneticAlgorithm:
         "score_gap", "score_ratio", "player_hits", "cpu_hits", "hits_ratio", "hit_streak",
         "winning_streak", "left_moves", "right_moves", "total_moves", "moves_ratio",
         "normal_ticks", "physical_steps", "serves_total", "serves_unsaveable_ai",
-        "serves_unsaveable_cpu", "gap_score", "move_bonus", "hits_score", "hits_streak_score",
-        "winning_streak_score", "pre_multiplier_sum", "score_ratio_multiplier",
-        "victory_bonus_multiplier", "fitness", "move_bonus_share", "had_negative_pre_multiplier",
+        "serves_unsaveable_cpu", "cpu_moves", "fitness_variant", "gap_score", "cpu_preference", "tie_budget",
+        "hits_score", "hits_streak_score", "move_bonus", "movement_baseline_rate",
+        "movement_expected_moves", "winning_streak_score", "pre_multiplier_sum",
+        "score_ratio_multiplier", "victory_bonus_multiplier", "move_bonus_share",
+        "had_negative_pre_multiplier", "fitness",
     )
 
     def __init__(
@@ -63,9 +66,12 @@ class GeneticAlgorithm:
         sound_enabled: bool = True,
         verbose_logging: bool = True,
         difficulty: float | None = None,
+        fitness_variant: str = "legacy",
     ):
         if len(population) < 2:
             raise ValueError("The genetic algorithm requires at least two individuals.")
+        if fitness_variant not in FITNESS_VARIANTS:
+            raise ValueError(f"Unknown fitness variant {fitness_variant!r}; choose from {FITNESS_VARIANTS}.")
         if (
             not math.isfinite(fps)
             or not math.isfinite(speed)
@@ -86,6 +92,7 @@ class GeneticAlgorithm:
         self.render = render
         self.sound_enabled = render and sound_enabled
         self.verbose_logging = verbose_logging
+        self.fitness_variant = fitness_variant
         self.seed = seed
         self.timeout = timeout
         self.fps = fps
@@ -111,6 +118,8 @@ class GeneticAlgorithm:
         self._offsprings = []
         self._validation_run = None
         self._gameplay_snapshot = {}
+        self._movement_samples = []
+        self._movement_calibration = None
         self._audit = None
         self._mating_children = []
         self._gameplay_started = None
@@ -146,6 +155,14 @@ class GeneticAlgorithm:
             "torch_threads": torch.get_num_threads(),
             "sound_enabled": self.sound_enabled,
             "verbose_logging": self.verbose_logging,
+            "fitness": {
+                "variant": self.fitness_variant,
+                "version": 1 if self.fitness_variant == "legacy" else 2,
+                **({
+                    "movement_calibration_generations": self.movement_calibration_generations,
+                    "movement_baseline": "cpu_moves_per_physical_step",
+                } if self.fitness_variant == "score-priority" else {}),
+            },
             "spawn": {
                 "difficulty": self.validator.serve_geometry.difficulty,
                 "serve_forgiveness": 1.0 - self.validator.serve_geometry.difficulty / 10.0,
@@ -297,7 +314,8 @@ class GeneticAlgorithm:
         # Development proceeds gameplay -> fitness/checkpoints -> elite validation ->
         # selection/reproduction -> next generation; validation yields after each bounded batch.
         if self._rendered_phase == "gameplay":
-            game.run_steps(self.steps_per_frame, delta_time / self.steps_per_frame)
+            step_delta = 1.0 / (self.fps * self.speed * self.steps_per_frame)
+            game.run_steps(self.steps_per_frame, step_delta)
             self._set_display_scores(game)
             if game.is_finished:
                 self._capture_gameplay(game)
@@ -311,7 +329,7 @@ class GeneticAlgorithm:
         if self._rendered_phase == "fitness":
             end = min(self._fitness_cursor + 16, len(self.population))
             for player in self.population[self._fitness_cursor:end]:
-                player.calculate_fitness()
+                player.calculate_fitness(self.fitness_variant)
             self._fitness_cursor = end
             if self._fitness_cursor == len(self.population):
                 self._finish_fitness_calculation()
@@ -394,7 +412,7 @@ class GeneticAlgorithm:
         """Calculate, rank, record, and checkpoint the current generation."""
         logger.info("Calculating fitness...")
         for player in self.population:
-            player.calculate_fitness()
+            player.calculate_fitness(self.fitness_variant)
 
         self._finish_fitness_calculation()
         logger.info("Evaluating generation {} elite on fresh scenarios.", self.generation)
@@ -409,6 +427,9 @@ class GeneticAlgorithm:
 
         self._append_metrics(self.generation)
         self.save_generation_samples()
+        if self._movement_calibration is not None:
+            with (self.run_dir / "fitness_calibration.jsonl").open("a", encoding="utf-8") as file:
+                file.write(json.dumps(self._movement_calibration) + "\n")
         if self.verbose_logging:
             self._begin_telemetry()
 
@@ -421,13 +442,45 @@ class GeneticAlgorithm:
             "zones": {
                 id(zone.ai_player): {
                     field: getattr(zone, field)
-                    for field in ("physical_steps", "serves_total", "serves_unsaveable_ai",
+                    for field in ("physical_steps", "cpu_moves", "serves_total", "serves_unsaveable_ai",
                                   "serves_unsaveable_cpu")
                 }
                 for zone in getattr(game, "zones", [])
                 if hasattr(zone, "ai_player") and hasattr(zone, "physical_steps")
             },
         }
+        zones = self._gameplay_snapshot["zones"]
+        if not zones or self.fitness_variant != "score-priority":
+            return
+        if len(self._movement_samples) < self.movement_calibration_generations:
+            self._movement_samples.append({
+                "cpu_moves": sum(zone["cpu_moves"] for zone in zones.values()),
+                "physical_steps": sum(zone["physical_steps"] for zone in zones.values()),
+                "zones": len(zones),
+            })
+        total_moves = sum(sample["cpu_moves"] for sample in self._movement_samples)
+        total_steps = sum(sample["physical_steps"] for sample in self._movement_samples)
+        total_zones = sum(sample["zones"] for sample in self._movement_samples)
+        rate = total_moves / total_steps if total_steps else 0.0
+        self._movement_calibration = {
+            "generation": self.generation,
+            "fitness_version": 2,
+            "sampled_generations": len(self._movement_samples),
+            "sampled_zones": total_zones,
+            "cpu_moves": total_moves,
+            "physical_steps": total_steps,
+            "mean_cpu_moves_per_zone": total_moves / total_zones,
+            "cpu_moves_per_physical_step": rate,
+            "frozen": len(self._movement_samples) == self.movement_calibration_generations,
+        }
+        if rate == 0:
+            logger.warning("CPU movement calibration is zero; movement receives no fitness bonus.")
+        for player in self.population:
+            zone = zones.get(id(player))
+            if zone is None:
+                raise RuntimeError("Missing gameplay movement data for a population member.")
+            player.movement_baseline_rate = rate
+            player.movement_physical_steps = zone["physical_steps"]
 
     def _begin_telemetry(self) -> None:
         snapshot = self._gameplay_snapshot
@@ -450,6 +503,7 @@ class GeneticAlgorithm:
                 "left_moves": scores["Left Moves"], "right_moves": scores["Right Moves"],
                 "total_moves": fit["Total Moves"], "moves_ratio": fit["Move Ratio"],
                 "normal_ticks": snapshot.get("normal_ticks"),
+                "fitness_variant": self.fitness_variant,
                 **snapshot.get("zones", {}).get(id(player), {}),
                 **player.fitness_decomposition,
             }
@@ -464,6 +518,7 @@ class GeneticAlgorithm:
         physical = [row["physical_steps"] for row in rows if "physical_steps" in row]
         self._audit = {
             "generation": self.generation, "render": self.render,
+            "fitness_variant": self.fitness_variant,
             "wall_time_seconds": snapshot.get("wall_time_seconds"),
             "simulated_time_seconds": snapshot.get("simulated_time_seconds"),
             "configured_timeout_seconds": self.timeout, "normal_ticks": snapshot.get("normal_ticks"),
@@ -471,8 +526,15 @@ class GeneticAlgorithm:
             "population_size": len(rows), "best_fitness": max(fitnesses),
             "mean_fitness": mean(fitnesses), "median_fitness": median(fitnesses),
             "min_fitness": min(fitnesses),
-            "negative_pre_multiplier_count": sum(row["had_negative_pre_multiplier"] for row in rows),
-            "mean_move_bonus_share": mean(row["move_bonus_share"] for row in rows),
+            "mean_move_bonus": mean(row["move_bonus"] for row in rows),
+            "negative_pre_multiplier_count": (
+                sum(row["had_negative_pre_multiplier"] for row in rows)
+                if self.fitness_variant == "legacy" else None
+            ),
+            "mean_move_bonus_share": (
+                mean(row["move_bonus_share"] for row in rows)
+                if self.fitness_variant == "legacy" else None
+            ),
             "mean_moves_ratio": mean(row["moves_ratio"] for row in rows),
             "elite_copies_added": [], "probabilistic_survivors": [],
             "post_repopulate_fresh_uids": [], "dropped_before_next_gen_uids": [],

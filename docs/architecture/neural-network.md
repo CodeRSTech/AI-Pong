@@ -41,9 +41,8 @@ fully opaque and zero signals are transparent. Connections without available
 source activations are hidden. Because the scale is relative, a connection's
 opacity can change when another connection's signal changes.
 
-`NumPy` is used for arrays, helpers such as
-the fitness function's squashing operation while `PyTorch` stores and
-evaluates the neural-net params.
+`NumPy` is used for observation arrays, while `PyTorch` stores and evaluates
+the neural-network parameters.
 
 ## Modular gameplay explanations
 

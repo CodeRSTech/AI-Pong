@@ -19,9 +19,9 @@ class Rectangle:
     Attributes:
         pos_x (float): X coordinate of center in y-down space.
         pos_y (float): Y coordinate of center in y-down space.
-        width (float)
-        height (float)
-        color (RGB tuple)
+        width (float): Rectangle width.
+        height (float): Rectangle height.
+        color (tuple[int, ...]): Color components used when rendering.
     """
 
     def __init__(self, left: float, top: float, width: float, height: float):

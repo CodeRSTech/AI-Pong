@@ -42,6 +42,20 @@ def test_rendered_runner_is_the_main_default():
     assert not hasattr(train.create_arg_parser().parse_args([]), "sound_enabled")
 
 
+@pytest.mark.parametrize("module", [main, train])
+def test_training_cli_selects_fitness_variant(module):
+    parser = module.create_arg_parser()
+    assert parser.parse_args([]).fitness == "legacy"
+    assert parser.parse_args(["--fitness", "score-priority"]).fitness == "score-priority"
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--fitness", "unknown"])
+
+
+def test_genetic_algorithm_rejects_unknown_fitness_variant():
+    with pytest.raises(ValueError, match="Unknown fitness variant"):
+        GeneticAlgorithm([IndividualPlayer(), IndividualPlayer()], fitness_variant="unknown")
+
+
 def test_validation_defaults_to_two_games_and_accepts_larger_suites():
     from src.ga.validation import EliteValidator
 
@@ -143,6 +157,26 @@ def test_training_only_enables_sound_for_unmuted_rendered_runs(
     assert run_training(args, render=render) == 0
     assert captured["sound_enabled"] is expected
     assert captured["difficulty"] == 6.25
+    assert captured["fitness_variant"] == "legacy"
+
+
+@pytest.mark.parametrize(("module", "render"), [(main, True), (train, False)])
+def test_training_passes_selected_fitness_to_ga(monkeypatch, module, render):
+    seen = []
+
+    class FakeGA:
+        def __init__(self, population, **kwargs):
+            seen.append(kwargs["fitness_variant"])
+            self.run_dir = "test-runs"
+
+        def start(self, generations):
+            pass
+
+    monkeypatch.setattr("src.training_cli.GeneticAlgorithm", FakeGA)
+    monkeypatch.setattr("src.training_cli.IndividualPlayer", object)
+    args = module.create_arg_parser().parse_args(["--population", "2", "--fitness", "score-priority"])
+    assert run_training(args, render=render) == 0
+    assert seen == ["score-priority"]
 
 
 def test_headless_cli_rejects_unbounded_timeout():
@@ -199,6 +233,45 @@ def test_headless_epoch_uses_configured_time_step(monkeypatch):
     assert captured["step_delta"] == pytest.approx(1 / (fps * speed * steps))
     assert captured["settings"]["validation_status"] is None
     assert captured["settings"]["sound_enabled"] is False
+
+
+@pytest.mark.parametrize("callback_delta", [0.001, 0.1, 1.0])
+def test_rendered_training_uses_fixed_delta_regardless_of_callback(callback_delta):
+    ga = GeneticAlgorithm([IndividualPlayer(), IndividualPlayer()], fps=20, speed=2, steps_per_frame=3)
+    seen = []
+    ga._rendered_game = SimpleNamespace(
+        run_steps=lambda count, delta: seen.append((count, delta)),
+        get_display_player=lambda: None,
+        is_finished=False,
+    )
+    ga._rendered_phase = "gameplay"
+    ga._update_rendered_training(callback_delta)
+    assert seen == [(3, pytest.approx(1 / 120))]
+
+
+def test_rendered_and_headless_training_use_same_tick_budget(monkeypatch, tmp_path):
+    def run(render):
+        seed_everything(311)
+        ga = GeneticAlgorithm(
+            [IndividualPlayer(), IndividualPlayer()], output_dir=tmp_path, render=render,
+            seed=311, timeout=0.11, fps=20, speed=2, steps_per_frame=3, sound_enabled=False,
+        )
+        if render:
+            ga._begin_rendered_generation(0)
+            monkeypatch.setattr(ga, "_set_display_scores", lambda game: None)
+            while ga._rendered_phase == "gameplay":
+                ga._update_rendered_training(0.9)
+        else:
+            ga.epoch()
+        return ga
+
+    headless = run(False)
+    rendered = run(True)
+    assert rendered._gameplay_snapshot["normal_ticks"] == headless._gameplay_snapshot["normal_ticks"]
+    assert rendered._gameplay_snapshot["simulated_time_seconds"] == pytest.approx(
+        headless._gameplay_snapshot["simulated_time_seconds"]
+    )
+    assert [p.scores for p in rendered.population] == [p.scores for p in headless.population]
 
 
 @pytest.mark.parametrize("paddle_width", [80, 110])
@@ -423,7 +496,7 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
         for steps, delta in game.simulation_steps
         if delta == pytest.approx(1 / (ga.fps * ga.speed * ga.steps_per_frame))
     ]
-    assert len(validation_steps) == 40
+    assert len(validation_steps) == 42  # both gameplay generations and all validation scenarios
     assert all(steps == ga.steps_per_frame for steps, _ in validation_steps)
     assert all(delta == pytest.approx(1 / (ga.fps * ga.speed * ga.steps_per_frame))
                for _, delta in validation_steps)

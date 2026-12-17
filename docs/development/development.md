@@ -39,14 +39,11 @@ Windows, and the browser-parity tests in `tests/test_web_demo.py` skip
 explicitly when no Chromium-family browser is available (override the
 executable with `PONG_TEST_BROWSER`).
 
-CI also includes a `docs` job that builds the MkDocs site with `mkdocs build`
-so a structurally broken build (bad YAML, a missing nav target, a plugin
-failure) fails CI. Run `mkdocs build --strict` locally before opening a
-documentation pull request: it also fails on dangling internal links and
-files missing from the nav, which is stricter than CI. Note that `--strict`
-currently also reports pre-existing mkdocstrings docstring-format warnings in
-`src/components/rectangle.py` and `src/utils/functions.py` unrelated to
-Markdown content; those are a known, separate cleanup and do not block CI.
+CI also includes a `docs` job that builds the MkDocs site with
+`mkdocs build --strict`. Run the same check locally after changing
+documentation or API docstrings: it fails on malformed docstrings, missing
+documented parameter types, dangling internal links, and navigation warnings.
+Fix warnings instead of suppressing them.
 
 ## Run training
 

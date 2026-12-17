@@ -9,7 +9,7 @@ import numpy as np
 import torch
 
 from src.ga import GeneticAlgorithm
-from src.ga.player import IndividualPlayer
+from src.ga.player import FITNESS_VARIANTS, IndividualPlayer
 from src.utils import logger
 from src.variables import VARIABLES, validate_difficulty
 
@@ -37,6 +37,8 @@ def add_training_arguments(parser: argparse.ArgumentParser) -> None:
                         help="disable per-individual and GA lineage artifacts")
     parser.add_argument("--difficulty", type=float, default=VARIABLES["DIFFICULTY"],
                         help="serve difficulty from 0 (easiest) to 10 (default: 7.5)")
+    parser.add_argument("--fitness", choices=FITNESS_VARIANTS, default="legacy",
+                        help="fitness function: legacy (default) or experimental score-priority")
 
 
 def validate_arguments(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
@@ -93,6 +95,7 @@ def run_training(args: argparse.Namespace, *, render: bool) -> int:
         sound_enabled=render and getattr(args, "sound_enabled", False),
         verbose_logging=getattr(args, "verbose_logging", True),
         difficulty=getattr(args, "difficulty", VARIABLES["DIFFICULTY"]),
+        fitness_variant=args.fitness,
     )
     try:
         logger.info(

@@ -12,11 +12,22 @@ The initial population size defaults to 200. Choose another size with `python -m
 
 Mutation settings are currently code constants rather than CLI options: offspring use a mutation scale of `0.2`, and each parameter has the network's default mutation probability of `0.1`. The GA's elite factor (`0.1`) and crossover rate (`0.4`) are in `src/ga/ga_core.py`. Each run records its seed and settings in `settings.json`, one training row per generation in `metrics.csv`, and validation summaries/scenarios in `validation.csv` and `validation_scenarios.jsonl`.
 
+## Fitness function
+
+Both training commands offer two selectable [fitness functions](fitness.md):
+`--fitness legacy` is the default, while `--fitness score-priority` selects
+the experimental score-first variant. The run settings record the choice.
+For example:
+
+```powershell
+python -m src.train --population 250 --generations 50 --fitness score-priority
+```
+
 ## Update rate, speed, and simulation steps
 
 `FPS` is the base update rate; `SPEED` multiplies the Arcade update rate and is also passed to play zones to affect paddle movement. `STEPS_PER_FRAME` (default 15) determines the number of normal-time ticks evaluated on each Arcade update. The approximate tick rate is `FPS × SPEED × STEPS_PER_FRAME` per normal-time second. The per-tick time increment is scaled so `TIME_OUT` remains a normal-time budget, not a number of physical steps.
 
-Shallow trajectories receive independent extra physical steps, up to 5× near horizontal; see [simulation rules](architecture/simulation-rendering.md). Each zone has the same timeout budget but may get a different number of decisions and scoring opportunities. This changes fitness and prevents direct comparison with runs before fast-forward. `settings.json` records the policy; benchmark provenance records both the training and evaluation policies and warns when they differ. Fast-forward alone does not change checkpoint shapes, but 2.0.0's three-output network does: older two-output Python checkpoints require retraining. See [migration guidance](releases/2.0.0.md#compatibility-and-migration).
+Shallow trajectories receive independent extra physical steps, up to 5× near horizontal; see [simulation rules](architecture/simulation-rendering.md). Each zone has the same timeout budget but may get a different number of decisions and scoring opportunities. Rendered and headless training now use the same fixed normal-time delta; a slow rendered window takes longer in wall-clock time rather than shortening the tick budget. Tester playback still uses callback timing. This timing change and differing [fitness variants](fitness.md) affect run comparability. `settings.json` records the fast-forward and fitness policies; benchmark provenance records training and evaluation policies. Checkpoint shapes are unchanged by these changes, but 2.0.0's three-output network requires retraining older two-output Python checkpoints. See [migration guidance](releases/2.0.0.md#compatibility-and-migration).
 
 Headless runs report progress every tenth of each generation, including measured normal-time ticks per second. Fast-forward may increase computation and wall-clock runtime even though it reduces the normal-time budget spent waiting for shallow rallies. `--torch-threads` controls PyTorch's CPU intra-op parallelism and defaults to one thread for these small batched networks.
 
@@ -79,10 +90,9 @@ its configured limit; `provenance.json` records that source completion is
 unverified. `summary.txt`, the CSV and the graphs make the results easier to
 review and document. Raw inputs remain in the original run folder.
 
-Evaluation itself is headless and uses fixed normal-time ticks. The *training*
-run remains rendered: its gameplay steps use frame deltas and may differ with
-display timing or system load. Even identical settings and seeds do not make a
-rendered training run equivalent to a cloud headless run. For a manually
+Evaluation itself is headless and uses fixed normal-time ticks. Rendered
+training also uses fixed normal-time ticks; identical settings and seeds do
+not by themselves guarantee equivalence across environments. For a manually
 selected generation, use `checkpoints\p0gen<N>.pt` rather than assuming
 `elite_model.pt` is the best model. The [homepage demo](web-demo.md) currently
 uses a legacy two-output model and cannot export these new checkpoints.
@@ -91,25 +101,25 @@ limitations without overstating them.
 
 ## Checkpoints
 
-Each training run creates a timestamped subdirectory under `runs/` (or the path specified with `--output-dir`). It contains `settings.json`, `metrics.csv`, `validation.csv`, `validation_scenarios.jsonl`, `elite_model.pt`, and top-player checkpoints under `checkpoints/`. Metrics and the generation checkpoints, including `elite_model.pt`, are saved after fitness ranking and before validation. The elite file is overwritten each generation with that generation's fitness winner; it is not the best-ever model and may not pass validation. Validation records are appended after the entire scenario suite finishes. The [1.4.0 release notes](releases/1.4.0.md#run-directory-and-artifact-formats) describe the original artifact fields and timing; use the [2.0.0 artifact additions](releases/2.0.0.md#commands-and-run-artifacts) and the current telemetry fields below for subsequent changes.
+Each training run creates a timestamped subdirectory under `runs/` (or the path specified with `--output-dir`). It contains `settings.json`, `metrics.csv`, `validation.csv`, `validation_scenarios.jsonl`, `elite_model.pt`, and top-player checkpoints under `checkpoints/`. Score-priority runs also write `fitness_calibration.jsonl`, even with verbose logs disabled. Metrics and the generation checkpoints, including `elite_model.pt`, are saved after fitness ranking and before validation. The elite file is overwritten each generation with that generation's fitness winner; it is not the best-ever model and may not pass validation. Validation records are appended after the entire scenario suite finishes. The [1.4.0 release notes](releases/1.4.0.md#run-directory-and-artifact-formats) describe the original artifact fields and timing; use the [2.0.0 artifact additions](releases/2.0.0.md#commands-and-run-artifacts) and the current telemetry fields below for subsequent changes.
 
 Runs also write `individuals.csv` after fitness ranking and `ga_lineage.jsonl` after reproduction. Disable these two artifacts with `--no-verbose-logs`; `settings.json` records `verbose_logging`. An interrupted rendered run can therefore have an individual row set without a corresponding completed lineage record.
 
 `individuals.csv` has one row per individual per completed fitness calculation, with zero-based rank. Its exact columns are:
 
 ```text
-generation,rank,uid,origin,source_uid,parent_1_uid,parent_2_uid,crossover_cut_start,crossover_cut_end,age,player_score,cpu_score,score_gap,score_ratio,player_hits,cpu_hits,hits_ratio,hit_streak,winning_streak,left_moves,right_moves,total_moves,moves_ratio,normal_ticks,physical_steps,serves_total,serves_unsaveable_ai,serves_unsaveable_cpu,gap_score,move_bonus,hits_score,hits_streak_score,winning_streak_score,pre_multiplier_sum,score_ratio_multiplier,victory_bonus_multiplier,fitness,move_bonus_share,had_negative_pre_multiplier
+generation,rank,uid,origin,source_uid,parent_1_uid,parent_2_uid,crossover_cut_start,crossover_cut_end,age,player_score,cpu_score,score_gap,score_ratio,player_hits,cpu_hits,hits_ratio,hit_streak,winning_streak,left_moves,right_moves,total_moves,moves_ratio,normal_ticks,physical_steps,serves_total,serves_unsaveable_ai,serves_unsaveable_cpu,cpu_moves,fitness_variant,gap_score,cpu_preference,tie_budget,hits_score,hits_streak_score,move_bonus,movement_baseline_rate,movement_expected_moves,winning_streak_score,pre_multiplier_sum,score_ratio_multiplier,victory_bonus_multiplier,move_bonus_share,had_negative_pre_multiplier,fitness
 ```
 
-The decomposition is captured from the fitness calculation, not the display text. A move-bonus share divides by `max(abs(pre_multiplier_sum), 1e-9)`. The victory multiplier is the one actually applied; the existing display text uses a different value. `normal_ticks` and `physical_steps` distinguish timeout ticks from a zone's fast-forwarded decisions. The initial ball counts as one serve; each unsaveable counter covers only serves directed at that paddle.
+The decomposition is captured from the fitness calculation and matches the display. Columns not applicable to a variant are empty; `settings.json` and each row identify the variant. Historical rows have a different schema. See [fitness](fitness.md) for formulas and calibration. `normal_ticks` and `physical_steps` distinguish timeout ticks from a zone's fast-forwarded decisions. The initial ball counts as one serve; each unsaveable counter covers only serves directed at that paddle.
 
 Each `ga_lineage.jsonl` object contains these exact top-level fields:
 
 ```text
-generation,render,wall_time_seconds,simulated_time_seconds,configured_timeout_seconds,normal_ticks,mean_physical_steps_per_zone,population_size,best_fitness,mean_fitness,median_fitness,min_fitness,negative_pre_multiplier_count,mean_move_bonus_share,mean_moves_ratio,num_elites,elite_uids,elite_copies_added,probabilistic_survivors,culled_count,post_cull_size,post_repopulate_fresh_uids,mating_pool_size,mating_pool_unique_uids,mating_pool_uids,mating_pool_unique_sources,matings,mutation_scale,mutation_probability,dropped_before_next_gen_uids,next_gen_origin_counts,next_gen_unique_lineage_count
+generation,render,fitness_variant,wall_time_seconds,simulated_time_seconds,configured_timeout_seconds,normal_ticks,mean_physical_steps_per_zone,population_size,best_fitness,mean_fitness,median_fitness,min_fitness,mean_move_bonus,negative_pre_multiplier_count,mean_move_bonus_share,mean_moves_ratio,num_elites,elite_uids,elite_copies_added,probabilistic_survivors,culled_count,post_cull_size,post_repopulate_fresh_uids,mating_pool_size,mating_pool_unique_uids,mating_pool_uids,mating_pool_unique_sources,matings,mutation_scale,mutation_probability,dropped_before_next_gen_uids,next_gen_origin_counts,next_gen_unique_lineage_count
 ```
 
-`wall_time_seconds` measures generation gameplay, excluding validation and reproduction. `elite_copies_added` entries have `uid` and `source_uid`; `probabilistic_survivors` entries have `uid`, `rank`, `fitness`, `favourable_factor`, and `was_already_elite`. `matings` entries have `parent_1_uid`, `parent_2_uid`, `parent_1_source_uid`, `parent_2_source_uid`, `is_clone_self_cross`, `cut_points`, `child_1_uid`, and `child_2_uid`. `cut_points` holds the two actual intervals, one per reciprocal child, in child order. Dropped IDs include both repopulation truncation and replacement by offspring. Origin counts use `elite_clone`, `survivor`, `offspring`, and `fresh_random`; unique lineage counts use the immediate source ID where present, otherwise the individual's ID. UUIDs are tracking identities, not reproducible seed-derived values.
+`wall_time_seconds` measures generation gameplay, excluding validation and reproduction. The two legacy pre-multiplier summary fields are `null` for score-priority runs. `elite_copies_added` entries have `uid` and `source_uid`; `probabilistic_survivors` entries have `uid`, `rank`, `fitness`, `favourable_factor`, and `was_already_elite`. `matings` entries have `parent_1_uid`, `parent_2_uid`, `parent_1_source_uid`, `parent_2_source_uid`, `is_clone_self_cross`, `cut_points`, `child_1_uid`, and `child_2_uid`. `cut_points` holds the two actual intervals, one per reciprocal child, in child order. Dropped IDs include both repopulation truncation and replacement by offspring. Origin counts use `elite_clone`, `survivor`, `offspring`, and `fresh_random`; unique lineage counts use the immediate source ID where present, otherwise the individual's ID. UUIDs are tracking identities, not reproducible seed-derived values.
 
 ## Serve geometry and reachability
 

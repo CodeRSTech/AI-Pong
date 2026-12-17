@@ -23,7 +23,7 @@ python -m src.main
 - [Homepage model demo](web-demo.md): browser inference and exporting future checkpoints.
 - [Fitness function](fitness.md): what the genetic algorithm rewards.
 - [Training tips](training.md): timeouts, population size, and mutation.
-- [Release 2.0.0](releases/2.0.0.md): compatibility breaks, migration,
-  simulation changes, new artifacts, and known limitations.
+- [Release 3.0.0](releases/3.0.0.md): serve migration, fitness variants,
+  rendered timing, and compatibility.
 - [Coordinate system](coordinates.md): simulation coordinates and Arcade rendering.
 - [Roadmap](ROADMAP.md): current project direction.

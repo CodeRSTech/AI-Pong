@@ -71,6 +71,7 @@ class PlayZone:
         self.serves_unsaveable_ai = 0
         self.serves_unsaveable_cpu = 0
         self.physical_steps = 0
+        self.cpu_moves = 0
 
         self.respawn_ball(self.ball)
 
@@ -92,6 +93,7 @@ class PlayZone:
         # Only react if ball is heading towards the CPU (top in y-down space)
 
         if ball.speed.y < 0:
+            previous_x = cpu_paddle.pos_x
             distance = ball.pos_x - cpu_paddle.pos_x
             # Choose a capped step based on distance
             max_step = self.speed  # CPU skill
@@ -101,6 +103,8 @@ class PlayZone:
             # Clamp to visible bounds using center coordinates
             half = cpu_paddle.width / 2.0
             cpu_paddle.pos_x = max(half, min(self.WIDTH - half, cpu_paddle.pos_x))
+            if cpu_paddle.pos_x != previous_x:
+                self.cpu_moves += 1
 
     def check_collisions(self) -> None:
         """

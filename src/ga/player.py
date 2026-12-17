@@ -4,6 +4,7 @@ AI Player driven by a tiny neural network.
 """
 import math
 import uuid
+from numbers import Integral
 
 import numpy as np
 from src.ga.network import NeuralNet
@@ -20,6 +21,7 @@ OBSERVATION_LABELS = (
     "Ball Vy",
 )
 ACTION_LABELS = ("Left", "Stay", "Right")
+FITNESS_VARIANTS = ("legacy", "score-priority")
 
 
 def effective_action(move_left: bool, stay: bool, move_right: bool) -> int:
@@ -147,93 +149,111 @@ class IndividualPlayer:
         self.current_win_streak += 1
         self.scores['Winning Streak'] = max(self.max_win_streak, self.current_win_streak)
 
-    def calculate_fitness(self) -> float:
+    def calculate_fitness(self, variant: str = "legacy") -> float:
+        """Calculate fitness using the requested variant.
+
+        Args:
+            variant: ``legacy`` (default) or experimental ``score-priority``.
+
+        Returns:
+            Numeric fitness, also stored with its decomposition on the player.
+
+        Raises:
+            ValueError: If the variant or score-priority inputs are invalid.
+        """
+        if variant not in FITNESS_VARIANTS:
+            raise ValueError(f"Unknown fitness variant {variant!r}; choose from {FITNESS_VARIANTS}.")
+        self.fitness_variant = variant
+        if variant == "legacy":
+            return self._calculate_legacy_fitness()
+        return self._calculate_score_priority_fitness()
+
+    def _calculate_legacy_fitness(self) -> float:
+        """Retain the original weighted, score-ratio-multiplied fitness."""
         score = self.scores
-
-        # Score points (wins scored by either side)
-        # -----------------------------------------
-        player_score = score['Player']
-        cpu_score = score['CPU']
-
-        # A positive score gap generally implies that the player is better than the CPU.
-        score_gap = player_score - cpu_score
+        player_score, cpu_score = score["Player"], score["CPU"]
+        left, right = score["Left Moves"], score["Right Moves"]
+        moves = left + right
+        moves_ratio = min(left, right) / max(left, right) if left > 0 and right > 0 else 0.0
+        hits = score["Player Hits"]
         score_ratio = player_score / (cpu_score + 1)
-        # ^^^^^^^ Score ratio is directly proportional to player score and,
-        #           Inversely proportional to CPU score
-
-        # Movements (left, right and total)
-        # ------------------------------------------
-        left_moves = score['Left Moves']
-        right_moves = score['Right Moves']
-        total_moves = left_moves + right_moves
-        # A moves ratio of 1 implies that the player is moving equally in both directions.
-        # Regardless of how many times those moves were performed or switched.
-        moves_ratio = 0.0
-        if (left_moves > 0) and (right_moves > 0):
-            #moves_ratio = math.sqrt(min(left_moves, right_moves) / max(left_moves, right_moves))
-            moves_ratio = min(left_moves, right_moves) / max(left_moves, right_moves)
-
-        # Hits (number of times the ball struck the pedal)
-        # ------------------------------------------------
-        player_hits = score['Player Hits']
-        cpu_hits = score['CPU Hits']
-        # total_hits = player_hits + cpu_hits
-        hits_ratio = player_hits / (cpu_hits + 1)
-
-        # Streaks (number of consecutive hits/wins by player)
-        # ---------------------------------------------------
-        hits_streak = score['Hit Streak']
-        winning_streak = score['Winning Streak']
-
-        # CONSTANTS
-        # ===========================================
-        gap_weight = 17
-        score_ratio_multiplier = (score_ratio+1) ** 2
-        victory_bonus_multiplier = (1.0 + (player_score / 100.0)) if (player_score > 1 and cpu_score == 0) else 1.0
-        move_bonus_multiplier = 2 ** (2 * moves_ratio)
-        move_bonus_squash_factor = 1000
-        hits_weight = 2
-        hits_streak_multiplier = 2.5
-        winning_streak_squash_factor = 5
-
-        fit_scores = {
-            'Gap': score_gap * gap_weight,
-            'Move-bonus': squash(total_moves, move_bonus_squash_factor) * move_bonus_multiplier,
-            #'Hits': squash(player_hits, 50),
-            'Hits': player_hits * hits_ratio * hits_weight,
-            #'Hits-streak': squash(hits_streak, 20),
-            'Hits-streak': hits_streak * hits_streak_multiplier,
-            #'Winning-streak': squash(winning_streak * 10, 25),
-            'Winning-streak': squash(winning_streak, winning_streak_squash_factor),
+        ratio_multiplier = (score_ratio + 1) ** 2
+        victory_multiplier = 1.0 + player_score / 100.0 if player_score > 1 and cpu_score == 0 else 1.0
+        gap_score = (player_score - cpu_score) * 17
+        move_bonus = squash(moves, 1000) * 2 ** (2 * moves_ratio)
+        hits_score = hits * (hits / (score["CPU Hits"] + 1)) * 2
+        hit_streak_score = score["Hit Streak"] * 2.5
+        win_streak_score = squash(score["Winning Streak"], 5)
+        subtotal = gap_score + move_bonus + hits_score + hit_streak_score + win_streak_score
+        fitness = subtotal * ratio_multiplier * victory_multiplier
+        self.scores["fitness"] = fitness
+        self.fit_scores = {
+            "Gap": gap_score, "Move-bonus": move_bonus, "Hits": hits_score,
+            "Hits-streak": hit_streak_score, "Winning-streak": win_streak_score,
+            "Score Ratio": score_ratio, "Total Moves": moves, "Move Ratio": moves_ratio,
+            "Fitness": int(fitness),
         }
-
-        fitness = sum(fit_scores.values())
-        pre_multiplier_sum = fitness
-
-        # A higher score_ratio implies player dominates the CPU
-        fitness *= score_ratio_multiplier
-        fitness *= victory_bonus_multiplier
-        fitness = fitness
-
-        fit_scores['Score Ratio'] = score_ratio
-        fit_scores['Total Moves'] = total_moves
-        fit_scores['Move Ratio'] = moves_ratio
-        fit_scores['Fitness'] = int(fitness)
-
-        self.scores['fitness'] = fitness
-        self.fit_scores = fit_scores
         self.fitness_decomposition = {
-            "gap_score": fit_scores["Gap"],
-            "move_bonus": fit_scores["Move-bonus"],
-            "hits_score": fit_scores["Hits"],
-            "hits_streak_score": fit_scores["Hits-streak"],
-            "winning_streak_score": fit_scores["Winning-streak"],
-            "pre_multiplier_sum": pre_multiplier_sum,
-            "score_ratio_multiplier": score_ratio_multiplier,
-            "victory_bonus_multiplier": victory_bonus_multiplier,
+            "gap_score": gap_score, "move_bonus": move_bonus, "hits_score": hits_score,
+            "hits_streak_score": hit_streak_score, "winning_streak_score": win_streak_score,
+            "pre_multiplier_sum": subtotal, "score_ratio_multiplier": ratio_multiplier,
+            "victory_bonus_multiplier": victory_multiplier, "fitness": fitness,
+            "move_bonus_share": move_bonus / max(abs(subtotal), 1e-9),
+            "had_negative_pre_multiplier": subtotal < 0,
+        }
+        return fitness
+
+    def _calculate_score_priority_fitness(self) -> float:
+        """Rank gap, CPU points, then bounded returns and CPU-calibrated movement."""
+        score = self.scores
+        count_keys = ("Player", "CPU", "Left Moves", "Right Moves", "Player Hits", "CPU Hits",
+                      "Hit Streak", "Winning Streak")
+        for key in count_keys:
+            if (isinstance(score[key], bool) or not isinstance(score[key], Integral)
+                    or not 0 <= score[key] <= 2**31 - 1):
+                raise ValueError(f"{key} must be a nonnegative integer no greater than 2**31 - 1.")
+        score = {key: int(score[key]) for key in count_keys}
+        if (not math.isfinite(self.movement_baseline_rate) or not 0 <= self.movement_baseline_rate <= 1
+                or isinstance(self.movement_physical_steps, bool)
+                or not isinstance(self.movement_physical_steps, Integral)
+                or not 0 <= self.movement_physical_steps <= 2**31 - 1):
+            raise ValueError("Movement calibration requires a rate in [0, 1] and a valid nonnegative step count.")
+        player_score, cpu_score = score["Player"], score["CPU"]
+        gap = player_score - cpu_score
+        moves = score["Left Moves"] + score["Right Moves"]
+        hits = score["Player Hits"]
+        streak = score["Hit Streak"]
+        expected_moves = self.movement_baseline_rate * self.movement_physical_steps
+        movement = min(1.0, moves / expected_moves) if expected_moves > 0 else 0.0
+        returns = hits / (hits + cpu_score + 1)
+        consistency = streak / (streak + 1)
+
+        # The entire lower-priority budget fits strictly between adjacent CPU scores.
+        cpu_preference = 0.5 / (cpu_score + 1)
+        tie_budget = 0.25 / ((cpu_score + 1) * (cpu_score + 2))
+        if math.ulp(gap + cpu_preference) >= tie_budget:
+            raise ValueError("Score counts exceed the numeric range supported by fitness ranking.")
+        hits_score = tie_budget * 0.7 * returns
+        streak_score = tie_budget * 0.2 * consistency
+        move_bonus = tie_budget * 0.1 * movement
+        fitness = gap + cpu_preference + hits_score + streak_score + move_bonus
+        self.scores["fitness"] = fitness
+        self.fit_scores = {
+            "Score Ratio": player_score / (cpu_score + 1),
+            "Total Moves": moves,
+            "Move Ratio": min(score["Left Moves"], score["Right Moves"]) /
+            max(score["Left Moves"], score["Right Moves"], 1),
+        }
+        self.fitness_decomposition = {
+            "gap_score": gap,
+            "cpu_preference": cpu_preference,
+            "tie_budget": tie_budget,
+            "hits_score": hits_score,
+            "hits_streak_score": streak_score,
+            "move_bonus": move_bonus,
+            "movement_baseline_rate": self.movement_baseline_rate,
+            "movement_expected_moves": expected_moves,
             "fitness": fitness,
-            "move_bonus_share": fit_scores["Move-bonus"] / max(abs(pre_multiplier_sum), 1e-9),
-            "had_negative_pre_multiplier": pre_multiplier_sum < 0,
         }
         return fitness
 
@@ -248,58 +268,31 @@ class IndividualPlayer:
         return self.scores['fitness']
 
     def get_scores(self) -> str:
-        fitness = self.scores['fitness']
-        player_wins = self.scores['Player']
-        cpu_wins = self.scores['CPU']
-        score_gap = player_wins - cpu_wins
-
-        player_hits = self.scores['Player Hits']
-        cpu_hits = self.scores['CPU Hits']
-        hit_streak = self.scores['Hit Streak']
-        winning_streak = self.scores['Winning Streak']
-
-        score_ratio = self.fit_scores['Score Ratio']
-        total_moves = self.fit_scores['Total Moves']
-        move_ratio = self.fit_scores['Move Ratio']
-        gap_score = self.fit_scores['Gap']
-        move_bonus = self.fit_scores['Move-bonus']
-        hits_score = self.fit_scores['Hits']
-        hits_streak_score = self.fit_scores['Hits-streak']
-        winning_streak_score = self.fit_scores['Winning-streak']
-
-        other_scores = hits_score + hits_streak_score + winning_streak_score
-
-        victory_bonus_multiplier = 1.25 if (player_wins > 1 and cpu_wins == 0) else 1.0
-
+        """Describe the actual fitness components and raw match results."""
+        parts = self.fitness_decomposition
+        if parts is None:
+            raise RuntimeError("Calculate fitness before displaying its breakdown.")
+        if self.fitness_variant == "legacy":
+            return (
+                f"Fitness: {parts['fitness']:.8f}\n"
+                f"Scores -> Player: {self.scores['Player']}, CPU: {self.scores['CPU']}\n"
+                f"Fitness math: ({parts['gap_score']:.8f} <gap> + "
+                f"{parts['move_bonus']:.8f} <movement> + {parts['hits_score']:.8f} <hits> + "
+                f"{parts['hits_streak_score']:.8f} <hit streak> + "
+                f"{parts['winning_streak_score']:.8f} <winning streak>) * "
+                f"{parts['score_ratio_multiplier']:.8f} <score ratio> * "
+                f"{parts['victory_bonus_multiplier']:.8f} <victory>\n"
+            )
         return (
-            f"Fitness: {fitness}\n"
-            f"Scores -> "
-            f"Player: {player_wins}, "
-            f"CPU: {cpu_wins}, "
-            f"Ratio: {score_ratio:0.2f}, "
-            f"Gap: {score_gap}, "
-            f"Longest Streak: {winning_streak},\n"
-
-            f"Moves -> "
-            f"Total: {total_moves}, "
-            f"Ratio: {move_ratio:0.4f},\n"
-
-            f"Hits -> "
-            f"Player: {player_hits}, "
-            f"CPU: {cpu_hits}, "
-            f"Longest Streak: {hit_streak},\n"
-
-            f"Others: {other_scores:0.4f}\n"
-
-            f"Fitness math:\n"
-            f"-------------\n"
-            f"[ \t{gap_score} <gap>\n"
-            f" +\t{move_bonus:0.2f} \t<move-bonus>\n"
-            f" +\t{hits_score:0.2f} \t<hits>\n"
-            f" +\t{hits_streak_score:0.2f} \t<hits-streak>\n"
-            f" +\t{winning_streak_score:0.2f} \t<winning-streak> ] "
-            f"* {(score_ratio + 1) ** 2:0.2f} "
-            f"* {victory_bonus_multiplier:0.2f}\n"
+            f"Fitness: {parts['fitness']:.8f}\n"
+            f"Scores -> Player: {self.scores['Player']}, CPU: {self.scores['CPU']}\n"
+            f"Fitness math: {parts['gap_score']} <gap> + "
+            f"{parts['cpu_preference']:.8f} <CPU preference> + "
+            f"{parts['hits_score']:.8f} <returns> + "
+            f"{parts['hits_streak_score']:.8f} <hit streak> + "
+            f"{parts['move_bonus']:.8f} <movement>\n"
+            f"Moves: {self.fit_scores['Total Moves']}, "
+            f"CPU reference: {parts['movement_expected_moves']:.2f}\n"
         )
 
     def reset_hit_streak(self) -> None:
@@ -334,6 +327,9 @@ class IndividualPlayer:
         }
         self.fit_scores = None
         self.fitness_decomposition = None
+        self.fitness_variant = None
+        self.movement_baseline_rate = 0.0
+        self.movement_physical_steps = 0
 
     def reset_defaults(self) -> None:
         """

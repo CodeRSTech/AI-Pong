@@ -6,7 +6,7 @@
 
 AI-Pong uses a genetic algorithm to evolve neural networks that play Pong. Each generation evaluates a population in parallel with batched PyTorch inference; Arcade displays the current population's representative game and network.
 
-**Documentation:** [AI-Pong homepage](https://coderstech.github.io/AI-Pong/) | [Read the AI-Pong docs](https://coderstech.github.io/AI-Pong/docs/) | [Release 2.0.0 details](docs/releases/2.0.0.md)
+**Documentation:** [AI-Pong homepage](https://coderstech.github.io/AI-Pong/) | [Read the AI-Pong docs](https://coderstech.github.io/AI-Pong/docs/) | [Release 3.0.0 details](docs/releases/3.0.0.md)
 
 ![AI-Pong demo](assets/demo.gif)
 
@@ -176,7 +176,7 @@ To watch a saved elite model, run:
 python -m src.tester
 ```
 
-Each run creates a timestamped folder under `runs/` containing settings, per-generation metrics, validation results, and checkpoints. Use `python -m src.train --help` or `python -m src.main --help` to see CLI options. `python -m src.tester` loads the latest run's elite; use `--checkpoint` to select a specific model.
+Each run creates a timestamped folder under `runs/` containing settings, per-generation metrics, validation results, and checkpoints. Two [fitness functions](docs/fitness.md) are available: `--fitness legacy` (default) and the experimental `--fitness score-priority`. Use `python -m src.train --help` or `python -m src.main --help` to see CLI options. `python -m src.tester` loads the latest run's elite; use `--checkpoint` to select a specific model.
 
 The saved elite is overwritten with each generation's fitness winner before
 validation; it is not a best-ever model, guaranteed to meet the validation

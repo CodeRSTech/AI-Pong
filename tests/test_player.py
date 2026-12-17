@@ -52,6 +52,81 @@ def test_fitness_rewards_winning():
     assert good.calculate_fitness() > bad.calculate_fitness()
 
 
+@pytest.mark.parametrize("cpu", [0, 1, 10, 1000])
+def test_fitness_prioritizes_gap_and_fewer_cpu_points(cpu):
+    weaker = IndividualPlayer()
+    stronger = IndividualPlayer()
+    weaker.scores.update({"Player": cpu + 4, "CPU": cpu + 1, "Player Hits": 100000,
+                          "Hit Streak": 100000, "Left Moves": 100000})
+    weaker.movement_baseline_rate = 0.1
+    weaker.movement_physical_steps = 1
+    stronger.scores.update({"Player": cpu + 3, "CPU": cpu})
+    assert stronger.calculate_fitness("score-priority") > weaker.calculate_fitness("score-priority")
+    stronger.scores.update({"Player": cpu + 4, "CPU": cpu})
+    assert stronger.calculate_fitness("score-priority") > weaker.calculate_fitness("score-priority")
+
+
+def test_movement_reward_is_bounded_and_requires_calibration():
+    player = IndividualPlayer()
+    player.scores["Left Moves"] = 100
+    player.calculate_fitness("score-priority")
+    assert player.fitness_decomposition["move_bonus"] == 0
+    player.movement_baseline_rate = 0.5
+    player.movement_physical_steps = 100
+    player.calculate_fitness("score-priority")
+    capped = player.fitness_decomposition["move_bonus"]
+    player.scores["Right Moves"] = 10000
+    player.calculate_fitness("score-priority")
+    assert player.fitness_decomposition["move_bonus"] == capped
+    assert 0 < capped <= player.fitness_decomposition["tie_budget"] * 0.1
+
+
+@pytest.mark.parametrize(("steps", "moves"), [(100, 25), (1000, 250)])
+def test_movement_tie_break_scales_with_physical_opportunities(steps, moves):
+    player = IndividualPlayer()
+    player.movement_baseline_rate = 0.5
+    player.movement_physical_steps = steps
+    player.scores["Left Moves"] = moves
+    player.calculate_fitness("score-priority")
+    assert player.fitness_decomposition["move_bonus"] == pytest.approx(
+        player.fitness_decomposition["tie_budget"] * 0.1 * 0.5
+    )
+
+
+@pytest.mark.parametrize("value", [-1, 1.5, True, 2**31])
+def test_fitness_rejects_invalid_score_counts(value):
+    player = IndividualPlayer()
+    player.scores["CPU"] = value
+    with pytest.raises(ValueError, match="CPU must be"):
+        player.calculate_fitness("score-priority")
+
+
+def test_fitness_rejects_scores_that_cannot_preserve_numeric_order():
+    player = IndividualPlayer()
+    player.scores.update({"Player": 2**31 - 1, "CPU": 100_000_000})
+    with pytest.raises(ValueError, match="numeric range"):
+        player.calculate_fitness("score-priority")
+
+
+def test_legacy_fitness_preserves_original_formula_and_is_default():
+    player = IndividualPlayer()
+    player.scores.update({
+        "Player": 3, "CPU": 0, "Left Moves": 600, "Right Moves": 400,
+        "Player Hits": 10, "CPU Hits": 8, "Hit Streak": 4, "Winning Streak": 3,
+    })
+    expected = ((3 * 17 + 1000 * np.tanh(1) * 2 ** (2 * 400 / 600)
+                 + 10 * (10 / 9) * 2 + 4 * 2.5 + 5 * np.tanh(3 / 5))
+                * (3 + 1) ** 2 * 1.03)
+    assert player.calculate_fitness() == pytest.approx(expected)
+    assert player.fitness_variant == "legacy"
+    assert "1.03000000 <victory>" in player.get_scores()
+
+
+def test_invalid_fitness_variant_is_rejected():
+    with pytest.raises(ValueError, match="Unknown fitness variant"):
+        IndividualPlayer().calculate_fitness("unknown")
+
+
 def test_str_is_callable():
     assert 'fitness' in str(IndividualPlayer())
 

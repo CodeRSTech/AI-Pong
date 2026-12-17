@@ -1,5 +1,47 @@
 # Benchmark findings and algorithm limitations
 
+## Exploratory fitness comparison
+
+The version 2 candidate fitness prioritizes score gap and fewer CPU points
+over bounded return and movement signals. A small paired headless experiment
+compared it with the previous formula using the current simulation and the
+same timing for both. Each policy trained 100 players for 30 generations
+with seeds `334` and `335`, a 12-second timeout, 30 FPS, speed 2.5, and
+3 steps per frame. Each final generation's fitness winner was assessed on
+the same 20 held-out scenarios, seed `10001`, with durations of 6–12 seconds.
+The evaluation seed differed from training; evolution and later serves can
+diverge between policies even when their initial training seeds match.
+
+| Training seed | Policy | Wins / 20 | CPU shutouts / 20 | Mean score gap | Games with no AI points |
+|---|---|---:|---:|---:|---:|
+| 334 | Previous | 0 | 0 | -8.55 | 15 |
+| 334 | Candidate | 0 | 0 | -8.90 | 18 |
+| 335 | Previous | 0 | 0 | -5.65 | 14 |
+| 335 | Candidate | 0 | 0 | -8.65 | 18 |
+
+In the first five held-out games, the two candidate elites averaged 4.4 and
+0 actual paddle moves respectively; the previous elites averaged 1,481.2
+and 1,776.4. The first candidate selected Stay in 99.5% of decisions;
+the second never selected an effective single-direction action. This
+observation does not establish why they stopped moving.
+
+Two preliminary alternatives did not establish a remedy. With 30 players,
+10 generations, 4-second training games and seeds 334–336, aggregating two
+training games per generation still produced elites that made zero moves on
+the 20-scenario held-out suite. Replacing 30% of each next generation with
+fresh random players led to mean movement of 4.1, 77.55 and 682.7 moves
+respectively, but no wins in any of the three held-out suites. These were
+exploratory changes to the experiment, not changes to the application's
+selection or reproduction.
+
+These are small, short experiments, not proof of general performance. The
+30 FPS and 3 steps per frame are much lower than the defaults of 144 and 15,
+so even the 12-second experiment has far fewer decision opportunities per
+generation than a default-timing run. The candidate may encourage camping;
+its improvement is **not established**. Compare future runs using recorded
+settings, independent seeds and held-out scenarios, and report score gaps,
+shutouts and movement as well as win rates.
+
 ## Local rendered run and collision investigation
 
 The local rendered run started at 14:14 on December 11, 2026 and completed

@@ -90,11 +90,13 @@ ruff check .
 pytest --cov=src --cov-report=term-missing
 ```
 
-If you changed anything under `docs/`, `mkdocs.yml`, or navigation-affecting
-files, also validate the docs build (requires `requirements-docs.txt`); CI's
-`docs` job runs a plain `mkdocs build`, and running `--strict` locally also
-catches broken links/nav entries (it also reports some pre-existing,
-unrelated docstring warnings — see `docs/development/development.md`):
+If you change documentation, `mkdocs.yml`, navigation, or public Python
+docstrings/types used by the API reference, run the strict docs build
+(requires `requirements-docs.txt`). Treat every MkDocs/mkdocstrings/Griffe
+warning as a failure: fix malformed docstrings, missing documented parameter
+types, broken links, and navigation warnings instead of suppressing or
+discounting them as pre-existing. Use a separate output directory so a local
+preview server's files are not disturbed. CI also runs a strict docs build:
 
 ```bash
 python -m pip install -r requirements-docs.txt

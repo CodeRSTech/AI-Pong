@@ -160,7 +160,7 @@ def two_point_crossover(player_1, player_2, *, cut_points: tuple[int, int] | Non
     new_player.crossover_cut_points = cut_points
     return new_player
 
-def skew_ball_direction(ball, paddle, is_cpu=False) -> None:
+def skew_ball_direction(ball: Ball, paddle: Paddle, is_cpu: bool = False) -> None:
     """
     Skew/tilt the ball direction based on hit position on paddle.
 
@@ -203,7 +203,9 @@ def timeit(func):
     return wrapper
 
 
-def create_paddle(screen_width, screen_height, color, is_cpu=False, width=80) -> Paddle:
+def create_paddle(
+    screen_width: float, screen_height: float, color: tuple[int, ...], is_cpu: bool = False, width: float = 80
+) -> Paddle:
     """
     Create a paddle positioned at top (CPU) or bottom (Player).
 
@@ -212,6 +214,7 @@ def create_paddle(screen_width, screen_height, color, is_cpu=False, width=80) ->
         screen_height: Height of the screen.
         color: RGB tuple.
         is_cpu: If True, place at top; else bottom.
+        width: Paddle width in pixels.
     """
     left = screen_width / 2
     top = 0 if is_cpu else screen_height - PADDLE_HEIGHT

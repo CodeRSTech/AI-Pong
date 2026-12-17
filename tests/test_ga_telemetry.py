@@ -1,6 +1,7 @@
 import csv
 import json
 import random
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -12,7 +13,7 @@ from src.game import Game
 from src.training_cli import seed_everything
 
 
-def run_generations(tmp_path, monkeypatch, render, verbose):
+def run_generations(tmp_path, monkeypatch, render, verbose, variant):
     seed_everything(93)
     torch.set_num_threads(1)
     ga = GeneticAlgorithm(
@@ -20,6 +21,7 @@ def run_generations(tmp_path, monkeypatch, render, verbose):
         output_dir=tmp_path, render=render, verbose_logging=verbose, seed=93,
         timeout=0.1, fps=20, speed=2.5, steps_per_frame=1, validation_games=1,
         sound_enabled=False,
+        fitness_variant=variant,
     )
     ga.validator.duration_range = (0.01, 0.01)
     if render:
@@ -40,12 +42,15 @@ def run_generations(tmp_path, monkeypatch, render, verbose):
 
 
 @pytest.mark.parametrize("render", [False, True])
-def test_individuals_lineage_and_rng_parity(tmp_path, monkeypatch, render):
+@pytest.mark.parametrize("variant", ["legacy", "score-priority"])
+def test_individuals_lineage_and_rng_parity(tmp_path, monkeypatch, render, variant):
     ga, weights, python_state, numpy_state, torch_state = run_generations(
-        tmp_path, monkeypatch, render, True
+        tmp_path, monkeypatch, render, True, variant
     )
     settings = json.loads((ga.run_dir / "settings.json").read_text(encoding="utf-8"))
     assert settings["verbose_logging"] is True
+    assert settings["fitness"]["variant"] == variant
+    assert settings["fitness"]["version"] == (1 if variant == "legacy" else 2)
     assert settings["spawn"]["difficulty"] == 7.5
     assert settings["spawn"]["serve_forgiveness"] == 0.25
     assert settings["variables"]["DIFFICULTY"] == 7.5
@@ -57,12 +62,20 @@ def test_individuals_lineage_and_rng_parity(tmp_path, monkeypatch, render):
               .read_text(encoding="utf-8").splitlines()]
     assert len(rows) == 20
     assert len(audits) == 2
+    calibration_path = ga.run_dir / "fitness_calibration.jsonl"
+    if variant == "score-priority":
+        calibration = [json.loads(line) for line in calibration_path.read_text(encoding="utf-8").splitlines()]
+        assert [row["sampled_generations"] for row in calibration] == [1, 2]
+        assert all(not row["frozen"] for row in calibration)
+    else:
+        assert not calibration_path.exists()
     assert [a["generation"] for a in audits] == [0, 1]
     audit_fields = {
-        "generation", "render", "wall_time_seconds", "simulated_time_seconds",
+        "generation", "render", "fitness_variant", "wall_time_seconds", "simulated_time_seconds",
         "configured_timeout_seconds", "normal_ticks", "mean_physical_steps_per_zone", "population_size",
         "best_fitness", "mean_fitness", "median_fitness", "min_fitness",
-        "negative_pre_multiplier_count", "mean_move_bonus_share", "mean_moves_ratio", "num_elites",
+        "mean_move_bonus", "negative_pre_multiplier_count", "mean_move_bonus_share",
+        "mean_moves_ratio", "num_elites",
         "elite_uids", "elite_copies_added", "probabilistic_survivors", "culled_count", "post_cull_size",
         "post_repopulate_fresh_uids", "mating_pool_size", "mating_pool_unique_uids",
         "mating_pool_uids", "mating_pool_unique_sources", "matings", "mutation_scale",
@@ -74,6 +87,9 @@ def test_individuals_lineage_and_rng_parity(tmp_path, monkeypatch, render):
         population = [row for row in rows if int(row["generation"]) == generation]
         assert [int(row["rank"]) for row in population] == list(range(10))
         assert audit["render"] is render
+        assert audit["fitness_variant"] == variant
+        assert (audit["negative_pre_multiplier_count"] is None) == (variant == "score-priority")
+        assert (audit["mean_move_bonus_share"] is None) == (variant == "score-priority")
         assert audit["population_size"] == 10
         assert audit["normal_ticks"] > 0
         assert audit["wall_time_seconds"] >= 0
@@ -95,12 +111,20 @@ def test_individuals_lineage_and_rng_parity(tmp_path, monkeypatch, render):
         assert sum(audit["next_gen_origin_counts"].values()) == 10
         assert 1 <= audit["next_gen_unique_lineage_count"] <= 10
         for row in population:
-            parts = [float(row[key]) for key in ("gap_score", "move_bonus", "hits_score",
-                     "hits_streak_score", "winning_streak_score")]
-            assert float(row["pre_multiplier_sum"]) == pytest.approx(sum(parts))
-            assert float(row["fitness"]) == pytest.approx(
-                sum(parts) * float(row["score_ratio_multiplier"]) * float(row["victory_bonus_multiplier"])
-            )
+            assert row["fitness_variant"] == variant
+            if variant == "score-priority":
+                parts = [float(row[key]) for key in ("gap_score", "cpu_preference", "move_bonus",
+                         "hits_score", "hits_streak_score")]
+                assert float(row["fitness"]) == pytest.approx(sum(parts))
+                assert not row["pre_multiplier_sum"]
+            else:
+                parts = [float(row[key]) for key in ("gap_score", "move_bonus", "hits_score",
+                         "hits_streak_score", "winning_streak_score")]
+                assert float(row["fitness"]) == pytest.approx(
+                    sum(parts) * float(row["score_ratio_multiplier"]) * float(row["victory_bonus_multiplier"])
+                )
+                assert not row["cpu_preference"]
+            assert int(row["cpu_moves"]) <= int(row["physical_steps"])
             assert int(row["normal_ticks"]) == audit["normal_ticks"]
             assert int(row["physical_steps"]) >= audit["normal_ticks"]
             assert int(row["serves_total"]) >= 1
@@ -129,9 +153,10 @@ def test_individuals_lineage_and_rng_parity(tmp_path, monkeypatch, render):
                     assert [child["parent_1_uid"], child["parent_2_uid"]] == expected_parents
             assert all(uid not in next_rows for uid in audit["dropped_before_next_gen_uids"])
 
-    other, other_weights, py2, np2, torch2 = run_generations(tmp_path, monkeypatch, render, False)
+    other, other_weights, py2, np2, torch2 = run_generations(tmp_path, monkeypatch, render, False, variant)
     assert not (other.run_dir / "individuals.csv").exists()
     assert not (other.run_dir / "ga_lineage.jsonl").exists()
+    assert (other.run_dir / "fitness_calibration.jsonl").is_file() == (variant == "score-priority")
     assert json.loads((other.run_dir / "settings.json").read_text())["verbose_logging"] is False
     assert python_state == py2
     assert all(np.array_equal(a, b) if isinstance(a, np.ndarray) else a == b
@@ -162,15 +187,60 @@ def test_fresh_individuals_dropped_by_offspring_are_audited(tmp_path, monkeypatc
     assert any(mating["is_clone_self_cross"] for mating in audit["matings"])
 
 
-def test_negative_fitness_decomposition_uses_actual_victory_multiplier():
+def test_fitness_decomposition_matches_display_for_negative_gap():
     player = IndividualPlayer()
     player.scores.update({"Player": 2, "CPU": 10})
-    fitness = player.calculate_fitness()
+    fitness = player.calculate_fitness("score-priority")
     parts = player.fitness_decomposition
-    assert parts["had_negative_pre_multiplier"]
-    assert parts["pre_multiplier_sum"] < 0
-    assert parts["victory_bonus_multiplier"] == 1
-    assert fitness == pytest.approx(parts["pre_multiplier_sum"] * (1 + 2 / 11) ** 2)
-    player.scores.update({"Player": 3, "CPU": 0})
-    player.calculate_fitness()
-    assert player.fitness_decomposition["victory_bonus_multiplier"] == 1.03
+    assert parts["gap_score"] == -8
+    assert fitness == pytest.approx(sum(parts[key] for key in (
+        "gap_score", "cpu_preference", "hits_score", "hits_streak_score", "move_bonus",
+    )))
+    assert f"{fitness:.8f}" in player.get_scores()
+
+
+def test_cpu_movement_calibration_uses_five_generations_and_freezes(tmp_path):
+    players = [IndividualPlayer(), IndividualPlayer()]
+    ga = GeneticAlgorithm(players, output_dir=tmp_path, render=False, fitness_variant="score-priority")
+
+    def capture(generation, moves):
+        ga.generation = generation
+        zones = [
+            SimpleNamespace(ai_player=player, physical_steps=steps, cpu_moves=count,
+                            serves_total=1, serves_unsaveable_ai=0, serves_unsaveable_cpu=0)
+            for player, steps, count in zip(players, (100, 200), moves)
+        ]
+        ga._capture_gameplay(SimpleNamespace(zones=zones, normal_ticks=100, time_running=1))
+
+    capture(0, (0, 0))
+    assert ga._movement_calibration["cpu_moves_per_physical_step"] == 0
+    for generation in range(1, 5):
+        capture(generation, (50, 100))
+    calibration = ga._movement_calibration
+    assert calibration["sampled_generations"] == 5
+    assert calibration["sampled_zones"] == 10
+    assert calibration["frozen"]
+    assert calibration["cpu_moves_per_physical_step"] == pytest.approx(0.4)
+    assert [player.movement_physical_steps for player in players] == [100, 200]
+    capture(5, (100, 200))
+    assert ga._movement_calibration["cpu_moves_per_physical_step"] == pytest.approx(0.4)
+    assert ga._movement_calibration["sampled_generations"] == 5
+
+
+def test_cpu_movement_counts_only_actual_position_changes():
+    player = IndividualPlayer()
+    zone = Game([player], timeout=1).zones[0]
+    zone.ball.speed.y = 1
+    zone.cpu_move()
+    assert zone.cpu_moves == 0
+    zone.ball.speed.y = -1
+    zone.ball.pos_x = zone.cpu_paddle.pos_x
+    zone.cpu_move()
+    assert zone.cpu_moves == 0
+    zone.ball.pos_x += 1
+    zone.cpu_move()
+    assert zone.cpu_moves == 1
+    zone.cpu_paddle.pos_x = zone.cpu_paddle.width / 2
+    zone.ball.pos_x = -100
+    zone.cpu_move()
+    assert zone.cpu_moves == 1
