@@ -157,7 +157,7 @@ python -m src.main
 
 Rendered games use synthesized paddle-hit, wall-bounce, and scoring sounds by default. Disable audio with `python -m src.main --no-sound` or `python -m src.tester --no-sound`; headless training remains silent.
 
-In rendered training and tester playback, press **N** to hide or show the network panel. It is visible by default; hiding it narrows the window to the court and skips panel drawing and its extra inference.
+In rendered training and tester playback, press **N** to hide or show the player dashboard. It is visible by default and includes the network, live player statistics, and timed-game progress; hiding it narrows the window to the court and skips dashboard drawing and its extra inference.
 
 Run headless training with periodic progress output:
 
@@ -209,7 +209,7 @@ Defaults in `src/variables.py`:
 | `STEPS_PER_FRAME` |    `15` | Simulation steps evaluated on each Arcade update.                                   |
 | `PANEL_WIDTH`     |   `640` | Width of the neural-network visualization panel.                                    |
 
-The approximate simulation workload is `FPS × SPEED × STEPS_PER_FRAME` steps per second; the per-step time increment keeps the timeout in elapsed seconds. Population size, generations, seed, timeout, and timing values can be set from either CLI; see `python -m src.train --help`. Use `--difficulty` with either training command or `src.tester`. At the default 7.5, the requested ideal reaction slack is 25%; court geometry may reduce it. This idealized reachability is not a guarantee of actual gameplay or shutouts. See [serve geometry](docs/training.md#serve-geometry-and-reachability) for the scale and limitations. Validation randomizes positions and ball direction and game duration (6–18 seconds), but uses the same configured paddle width as training. The GA's elite/crossover rates and mutation settings are defined in `src/ga/ga_core.py` and `src/ga/network.py`.
+The approximate simulation workload is `FPS × SPEED × STEPS_PER_FRAME` steps per second; the per-step time increment keeps the timeout in elapsed seconds. Population size, generations, seed, timeout, and timing values can be set from either CLI; see `python -m src.train --help`. Use `--difficulty` with either training command or `src.tester`. At the default 7.5, the requested ideal reaction slack is 25%; court geometry may reduce it. This idealized reachability is not a guarantee of actual gameplay or shutouts. See [serve geometry](docs/training.md#serve-geometry-and-reachability) for the scale and limitations. Validation randomizes positions and ball direction and game duration (6–18 seconds), but uses the same configured paddle width as training. The GA's elite/crossover rates are defined in `src/ga/ga_core/algorithm.py` and mutation settings in `src/ga/ga_core/constants.py`.
 
 ## FAQ
 
