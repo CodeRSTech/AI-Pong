@@ -5,8 +5,12 @@
   const HEIGHT = 500;
   const SPEED = 2.5;
   const STEP_SECONDS = 1 / 144;
+  const MAX_STEPS_PER_TICK = 5;
+  const ACTION_LEFT = 0;
+  const ACTION_RIGHT = 1;
+  const ACTIVATION = Object.freeze({TANH: "tanh", RELU: "relu", SIGMOID: "sigmoid"});
   const architecture = [7, 10, 8, 2];
-  const activations = ["tanh", "relu", "sigmoid"];
+  const activations = [ACTIVATION.TANH, ACTIVATION.RELU, ACTIVATION.SIGMOID];
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
   function validateModel(model) {
@@ -39,8 +43,8 @@
     for (const layer of model.layers) {
       values = layer.weight.map((row, index) => {
         const sum = row.reduce((total, weight, input) => total + weight * values[input], layer.bias[index]);
-        if (layer.activation === "tanh") return Math.tanh(sum);
-        if (layer.activation === "relu") return Math.max(0, sum);
+        if (layer.activation === ACTIVATION.TANH) return Math.tanh(sum);
+        if (layer.activation === ACTIVATION.RELU) return Math.max(0, sum);
         return 1 / (1 + Math.exp(-sum));
       });
     }
@@ -85,8 +89,8 @@
   }
 
   function moveAI(state, actions) {
-    if (actions[0] === actions[1]) return;
-    state.ai.x = clamp(state.ai.x + (actions[0] ? -1 : 1) * Math.max(2, SPEED), 40, WIDTH - 40);
+    if (actions[ACTION_LEFT] === actions[ACTION_RIGHT]) return;
+    state.ai.x = clamp(state.ai.x + (actions[ACTION_LEFT] ? -1 : 1) * Math.max(2, SPEED), 40, WIDTH - 40);
   }
 
   function integrate(ball) {
@@ -149,7 +153,7 @@
 
   function budgetStep(state, model, random = Math.random) {
     state.fastForwardCredit += 1;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < MAX_STEPS_PER_TICK; i++) {
       const cost = 1 / fastForwardMultiplier(state.ball.vx, state.ball.vy);
       if (state.fastForwardCredit + 1e-12 < cost) break;
       state.fastForwardCredit = Math.max(0, state.fastForwardCredit - cost);
