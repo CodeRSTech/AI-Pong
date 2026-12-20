@@ -8,24 +8,47 @@ algorithm to play Pong, rendered with Arcade. Read this before making changes.
 - `src/` — the application package.
   - `main.py` / `train.py` / `tester.py` — entry points: rendered training,
     headless training, and elite playback (`python -m src.<name>`).
-  - `ga/` — `ga_core.py` (GeneticAlgorithm: selection, crossover, mutation,
-    checkpointing), `network.py` (`NeuralNet`, `BatchedPopulationBrain`),
-    `player.py` (`IndividualPlayer`, observation/action labels),
-    `validation.py` (`EliteValidator`, randomized post-generation scenarios).
+  - `ga/` — `ga_core/` (training orchestration, evolution, telemetry, and
+    artifacts), `crossover.py` (network crossover), `network.py` (`NeuralNet`,
+    `BatchedPopulationBrain`), `player.py` and `player_state.py` (players and
+    typed scores), `activations.py` (activation-name metadata),
+    `population_snapshot.py` (versioned population checkpoints),
+    `random_state.py` (capturable/restorable RNG state), and `validation.py` /
+    `validation_state.py` (elite validation and its records).
+  - `ga/ga_core/` — `algorithm.py` (GA lifecycle), `evolution.py`
+    (selection/crossover/offspring), `configuration.py`, `constants.py`,
+    `artifacts.py`, `gameplay.py`, `rendered.py`, `telemetry.py`, and
+    `telemetry_records.py`.
   - `components/` — Arcade game entities (`ball.py`, `paddle.py`,
-    `playzone.py`, `rectangle.py`, `geometry.py`, `colors.py`) and
-    ideal-reachability-aware serve sampling (`serves.py`).
+    `playzone.py`, `rectangle.py`, `geometry.py`, `colors.py`), drawing,
+    physics, entity-event, and ideal-reachability-aware serve helpers
+    (`drawing.py`, `physics.py`, `events.py`, `serves.py`).
   - `game.py` — `Game`: owns play zones, batches observations/actions each
-    step, drives the rendered and headless update loops.
+    step, and drives the rendered and headless update loops;
+    `presentation.py` owns the Arcade window and dashboard.
+  - `audio.py`, `fast_forward.py`, `timing.py`, `training_cli.py`, and
+    `training_phase.py` — generated gameplay audio, fast-forward scheduling,
+    shared timing calculations, shared training CLI support, and training phase
+    labels.
   - `variables.py` — global tunables (`WIDTH`, `HEIGHT`, `FPS`, `TIME_OUT`,
     `SPEED`, `STEPS_PER_FRAME`, `PANEL_WIDTH`, `DIFFICULTY`).
-  - `utils/` — `functions.py` (crossover mask helpers), `logger.py` (loguru
-    wrapper).
+  - `utils/` — numerical helpers, the loguru wrapper, and compatibility
+    exports for historical `functions.py` imports.
+- `runs/` — generated timestamped training artifacts under the working
+  directory used for the training command (normally the repository root);
+  `src/runs/` contains older or locally generated artifacts and is not the
+  source package layout.
+- `src/elite_model.pt` — repository legacy playback checkpoint; it is a
+  generated model artifact, not source code.
 - `scripts/` — standalone CLI/tooling modules run with `python -m
   scripts.<name>`: `generate_diagrams.py` (regenerates committed SVGs in
   `docs/images/`), `export_web_model.py` (exports a checkpoint to
   `assets/model.json` for the browser demo), `capture_gameplay_trace.py` /
-  `gameplay_trace.py` (deterministic gameplay-trace capture),
+  `gameplay_trace.py` (deterministic gameplay-trace capture;
+  `gameplay_trace_validation.py` validates traces), `benchmark_training.py`
+  and `benchmark_artifacts.py` (benchmarking and artifact handling),
+  `diagnose_checkpoints.py` (seeded checkpoint diagnosis),
+  `analyze_movement.py` (legacy winner movement analysis),
   `gameplay_scenes.py` (Manim scene definitions — no CLI render entry point
   exists yet), `docs_reference.py` (MkDocs hook that generates the API
   reference from docstrings).
@@ -53,34 +76,106 @@ algorithm to play Pong, rendered with Arcade. Read this before making changes.
   with a descriptive message for invalid arguments or empty/invalid state
   instead of letting an error surface deep in a computation. See
   `docs/development/defensive-guards.md` for the existing pattern and where
-  it is used (`game.py`, `ga/ga_core.py`, `ga/validation.py`,
-  `utils/functions.py`, `scripts/export_web_model.py`,
+  it is used (`game.py`, `ga/ga_core/algorithm.py`, `ga/validation.py`,
+  `ga/crossover.py`, `scripts/export_web_model.py`,
   `scripts/docs_reference.py`).
 - Generated artifacts are committed, not built on demand: `docs/images/*.svg`
   (from `scripts/generate_diagrams.py`) and `assets/model.json` (from
-  `scripts/export_web_model.py`). Regenerate and commit both when the
-  network/crossover logic or the exported checkpoint changes.
+  `scripts/export_web_model.py`). Regenerate affected diagrams when their
+  network/crossover inputs change, and the browser model when its exported
+  checkpoint or export logic changes. Preserve the browser's legacy model
+  contract rather than assuming it matches the current Python network.
 - Simulation uses a y-down coordinate system (see `docs/coordinates.md`);
   Arcade rendering flips y for display only. Keep collision/physics code in
   simulation coordinates.
-- Mutation/crossover rates, elite factor, and similar GA tuning values are
-  implementation constants in `src/ga/ga_core.py` and `src/ga/network.py`,
+- Mutation, crossover, elite, and similar GA tuning values are implementation
+  constants in `src/ga/ga_core/constants.py` and `src/ga/ga_core/algorithm.py`,
   not CLI options — don't add CLI flags for them without discussion.
+
+## Code design
+
+- Apply DRY and the single-responsibility principle pragmatically. Follow the
+  [Zen of Python](https://peps.python.org/pep-0020/): prefer explicit, readable
+  solutions, clear ownership, and straightforward control flow. Extract shared
+  logic when it represents the same responsibility and contract; avoid
+  speculative abstractions or forcing one class per file.
+- Use typed records for shared, fixed-shape domain state and named constants or
+  enums for repeated domain values. Keep mappings for dynamic data and
+  serialization boundaries, and preserve external field names and values.
+  Annotate public interfaces with useful types.
+- Keep simulation and domain logic separate from presentation. When
+  refactoring, preserve RNG draw order, persisted formats, and observable
+  behavior unless a change is intentional, documented, and tested.
+
+For example, player scores expose attributes internally, retain established
+field names when serialized, and use a named fitness variant:
+
+```python
+from src.ga.player_state import FitnessVariant, PlayerScores
+
+scores = PlayerScores(player=2, cpu=1)
+variant = FitnessVariant.LEGACY.value
+serialized_scores = scores.as_dict()  # Uses existing keys such as "Player".
+```
 
 ## Document as you go
 
 Document new and materially changed code and tests alongside the implementation,
 and keep related user-facing documentation in sync. Prefer clear names and
 small, cohesive functions; explain intent and non-obvious decisions rather
-than repeating what the code already says.
+than repeating what the code already says. Do not require a documentation
+sweep of untouched existing code.
 
 | Area | Standard |
 |---|---|
 | Readability | Use descriptive names, explicit contracts, and cohesive functions; avoid unexplained constants and deeply nested logic. |
-| Docstrings | Document public modules, classes, and functions, including relevant arguments, results, side effects, and errors. |
-| Comments | Use focused line or block comments for non-obvious intent, mathematical derivations, assumptions, and invariants; keep them accurate. |
+| Docstrings | Give every new or materially changed method at least a one-line summary. Document public modules, classes, and functions; describe relevant arguments, results, side effects, and errors. Give large or complex classes and modules fuller responsibility and contract descriptions. |
+| Comments | Encourage focused line or block comments that clarify non-obvious intent, mathematical derivations, assumptions, and invariants; keep them accurate and avoid restating the code. |
 | Tests | Use descriptive test names and document important scenarios, fixtures, and expected behavior where they are not obvious. |
 | User documentation | Update CLI help, relevant guides, and the Unreleased changelog with behavior and compatibility changes. |
+
+For example, explain an invariant rather than narrating assignments:
+
+```python
+# Validation seeds its scenarios independently so selection sees the
+# same RNG stream whether or not a validation suite has run.
+```
+
+### Docstrings and the generated API reference
+
+The API reference is generated from `src/` docstrings by mkdocstrings. Use
+Google-style docstrings, as configured in `mkdocs.yml`; provide types in
+signatures or documented parameters so Griffe can resolve them. Use
+`Args`, `Returns`, and `Raises` sections when relevant, rather than adding
+empty sections. Material admonitions work inside docstrings: use a blank line
+before the admonition and indent its body four spaces. Choose a descriptive
+title and use a callout only when it clarifies a distinct concern.
+
+```python
+def normalized_x(x: float, width: float) -> float:
+    """Express a horizontal position as a fraction of court width.
+
+    !!! note "Simulation coordinates"
+        Positions use the simulation's coordinate system, not Arcade's.
+
+    Args:
+        x: Horizontal position in simulation coordinates.
+        width: Positive width of the play area.
+
+    Returns:
+        The position divided by the court width.
+
+    Raises:
+        ValueError: If width is not positive.
+    """
+    if width <= 0:
+        raise ValueError("width must be positive.")
+    return x / width
+```
+
+Use `!!!` for visible notes and essential warnings, `???+` for initially open
+collapsible details, and `???` for optional initially closed details. Keep
+critical warnings visible; ordinary explanations do not need callouts.
 
 ## Running checks before committing
 
