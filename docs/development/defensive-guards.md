@@ -6,7 +6,7 @@ existing pattern so new code stays consistent with it.
 
 ## Guard against invalid configuration and empty state
 
-`src/game.py`, `src/ga/ga_core.py`, and `src/ga/validation.py` validate their
+`src/game.py`, `src/ga/ga_core/algorithm.py`, and `src/ga/validation.py` validate their
 constructor and method arguments before doing any work, for example:
 
 ```python
@@ -43,7 +43,7 @@ if not 0 < win_rate_target <= 1 or not 0 < shutout_rate_target <= 1:
 
 ## Guard against architecture and activation mismatches
 
-`src/utils/functions.py`'s crossover helpers check that both parent networks
+`src/ga/crossover.py`'s crossover helpers check that both parent networks
 share the same layer shapes before combining their parameters, and
 `src/ga/network.py` rejects an unrecognized activation name at the point a
 layer is added, instead of failing obscurely during a later forward pass:
