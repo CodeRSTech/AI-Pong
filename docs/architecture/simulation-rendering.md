@@ -11,6 +11,11 @@
 together and their observations are batched for inference, while each network
 independently selects its paddle's action. Only one zone is rendered.
 
+`src/game.py` owns simulation scheduling and the shared window lifecycle.
+`src/presentation.py` owns the Arcade window and dashboard; entity drawing
+is in `src/components/drawing.py`. Simulation geometry remains y-down and is
+converted only when drawing.
+
 Each generation runs for its configured `TIME_OUT` budget.
 
 ???+ info "Note on `TIME_OUT`"
@@ -41,7 +46,8 @@ or `python -m src.train` for headless training with progress logs. Both run
 until interrupted unless `--generations` sets a limit.
 
 In rendered training and `python -m src.tester`, press **N** to toggle the
-network panel, which starts visible. Hiding it narrows the window to the
+player dashboard, which starts visible and contains the network, player
+statistics, and progress through the current timed game. Hiding it narrows the window to the
 existing court width and skips network drawing and the extra prediction used
 to display activations; the population's batched gameplay inference continues.
 The visibility choice persists while the training window changes phases.
