@@ -4,6 +4,20 @@ Notable project changes are recorded here. This changelog may not include every 
 
 ## Unreleased
 
+### Added
+
+- Record detailed per-player selection outcomes and generation summaries to
+  help investigate stationary players and population turnover.
+- Show live scores, hits, moves and streaks for the displayed player in the
+  rendered network panel.
+- Rename the rendered panel to Player Dashboard and show progress for each
+  timed training game and validation scenario.
+- Show the displayed CPU's movement count and record AI and CPU movement and
+  step counts for each validation scenario, including when verbose logs are
+  disabled. Earlier scenario records do not contain these fields.
+- Add a read-only movement analysis command that reports the median AI-to-CPU
+  movement ratio for the last ten validated legacy-generation winners.
+
 ### Fixed
 
 - Reduce intermittent GitHub Pages deployment failures by separating artifact
@@ -11,6 +25,14 @@ Notable project changes are recorded here. This changelog may not include every 
 
 ### Changed
 
+- Organized the genetic algorithm entry point into the `src.ga.ga_core` package;
+  existing `GeneticAlgorithm` imports remain available.
+- Python player scores, fitness details, and validation results now expose
+  typed attributes instead of dictionary keys; `as_dict()` preserves their
+  serialized fields. Existing checkpoints, run artifacts, and version-one
+  population snapshot records remain compatible.
+- Separated Arcade presentation, simulation helpers, crossover, trace
+  validation, and benchmark artifact handling into focused modules.
 - Added `--fitness score-priority`, now the default for CLI and Python
   training. The score-first function uses bounded return and CPU-calibrated
   movement tie-breakers; `--fitness legacy` selects the previous formula.
