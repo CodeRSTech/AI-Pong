@@ -39,18 +39,17 @@ class MovementSample:
 
 @dataclass(frozen=True)
 class MovementCalibration:
-    """Record the cumulative CPU movement baseline used for fitness."""
+    """Record population movement progress and reward weights for a generation."""
 
     generation: int
     fitness_version: int
-    sampled_generations: int
-    sampled_zones: int
-    cpu_moves: int
-    physical_steps: int
-    mean_cpu_moves_per_zone: float
-    cpu_moves_per_physical_step: float
-    frozen: bool
+    population_size: int
+    median_movement_fraction: float
+    progress_before: float
+    progress_after: float
+    weight_used: float
+    weight_next: float
 
     def as_dict(self) -> dict:
-        """Return the existing calibration artifact fields."""
+        """Return the versioned calibration artifact fields."""
         return asdict(self)

@@ -8,6 +8,7 @@ from numbers import Integral
 
 import numpy as np
 from src.ga.network import NeuralNet
+from src.ga.fitness import INITIAL_MOVEMENT_WEIGHT, movement_fraction, movement_reward
 from src.ga.player_state import FitnessDecomposition, FitnessScores, FitnessVariant, PlayerOrigin, PlayerScores
 from src.utils.math_helpers import squash
 
@@ -153,11 +154,15 @@ class IndividualPlayer:
         self.current_win_streak += 1
         self.scores.winning_streak = max(self.max_win_streak, self.current_win_streak)
 
-    def calculate_fitness(self, variant: str = FitnessVariant.SCORE_PRIORITY.value) -> float:
+    def calculate_fitness(
+        self, variant: str = FitnessVariant.SCORE_PRIORITY.value, *,
+        movement_bonus_weight: float = INITIAL_MOVEMENT_WEIGHT,
+    ) -> float:
         """Calculate fitness using the requested variant.
 
         Args:
             variant: ``score-priority`` (default) or ``legacy``.
+            movement_bonus_weight: Population-shared movement weight for score-priority.
 
         Returns:
             Numeric fitness, also stored with its decomposition on the player.
@@ -170,7 +175,7 @@ class IndividualPlayer:
         self.fitness_variant = variant
         if variant == FitnessVariant.LEGACY:
             return self._calculate_legacy_fitness()
-        return self._calculate_score_priority_fitness()
+        return self._calculate_score_priority_fitness(movement_bonus_weight)
 
     def _calculate_legacy_fitness(self) -> float:
         """Retain the original weighted, score-ratio-multiplied fitness."""
@@ -207,8 +212,8 @@ class IndividualPlayer:
         )
         return fitness
 
-    def _calculate_score_priority_fitness(self) -> float:
-        """Rank gap, CPU points, then bounded returns and CPU-calibrated movement."""
+    def _calculate_score_priority_fitness(self, movement_bonus_weight: float) -> float:
+        """Combine score priority with a bounded physical-step movement incentive."""
         score = self.scores
         counts = (
             ("Player", score.player), ("CPU", score.cpu),
@@ -226,18 +231,12 @@ class IndividualPlayer:
             player_hits=int(score.player_hits), cpu_hits=int(score.cpu_hits),
             hit_streak=int(score.hit_streak), winning_streak=int(score.winning_streak),
         )
-        if (not math.isfinite(self.movement_baseline_rate) or not 0 <= self.movement_baseline_rate <= 1
-                or isinstance(self.movement_physical_steps, bool)
-                or not isinstance(self.movement_physical_steps, Integral)
-                or not 0 <= self.movement_physical_steps <= 2**31 - 1):
-            raise ValueError("Movement calibration requires a rate in [0, 1] and a valid nonnegative step count.")
         player_score, cpu_score = score.player, score.cpu
         gap = player_score - cpu_score
         moves = score.left_moves + score.right_moves
         hits = score.player_hits
         streak = score.hit_streak
-        expected_moves = self.movement_baseline_rate * self.movement_physical_steps
-        movement = min(1.0, moves / expected_moves) if expected_moves > 0 else 0.0
+        movement = movement_fraction(moves, self.movement_physical_steps)
         returns = hits / (hits + cpu_score + 1)
         consistency = streak / (streak + 1)
 
@@ -248,8 +247,9 @@ class IndividualPlayer:
             raise ValueError("Score counts exceed the numeric range supported by fitness ranking.")
         hits_score = tie_budget * 0.7 * returns
         streak_score = tie_budget * 0.2 * consistency
-        move_bonus = tie_budget * 0.1 * movement
+        move_bonus = movement_reward(movement, movement_bonus_weight)
         fitness = gap + cpu_preference + hits_score + streak_score + move_bonus
+        self.movement_baseline_rate = 1.0
         self.scores.fitness = fitness
         self.fit_scores = FitnessScores(
             score_ratio=player_score / (cpu_score + 1),
@@ -259,8 +259,7 @@ class IndividualPlayer:
         self.fitness_decomposition = FitnessDecomposition(
             gap_score=gap, cpu_preference=cpu_preference, tie_budget=tie_budget,
             hits_score=hits_score, hits_streak_score=streak_score, move_bonus=move_bonus,
-            movement_baseline_rate=self.movement_baseline_rate,
-            movement_expected_moves=expected_moves, fitness=fitness,
+            movement_baseline_rate=1.0, movement_expected_moves=self.movement_physical_steps, fitness=fitness,
         )
         return fitness
 
@@ -299,7 +298,7 @@ class IndividualPlayer:
             f"{parts.hits_streak_score:.8f} <hit streak> + "
             f"{parts.move_bonus:.8f} <movement>\n"
             f"Moves: {self.fit_scores.total_moves}, "
-            f"CPU reference: {parts.movement_expected_moves:.2f}\n"
+            f"Physical steps: {parts.movement_expected_moves:.0f}\n"
         )
 
     def reset_hit_streak(self) -> None:

@@ -13,6 +13,9 @@ class FitnessConfiguration:
     version: int
     movement_calibration_generations: int | None = None
     movement_baseline: str | None = None
+    movement_weight_initial: float | None = None
+    movement_weight_final: float | None = None
+    movement_progress: str | None = None
 
     def as_dict(self) -> dict:
         """Return the fields applicable to the selected fitness variant."""

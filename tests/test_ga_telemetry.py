@@ -51,7 +51,7 @@ def test_individuals_lineage_and_rng_parity(tmp_path, monkeypatch, render, varia
     settings = json.loads((ga.run_dir / "settings.json").read_text(encoding="utf-8"))
     assert settings["verbose_logging"] is True
     assert settings["fitness"]["variant"] == variant
-    assert settings["fitness"]["version"] == (1 if variant == "legacy" else 2)
+    assert settings["fitness"]["version"] == (1 if variant == "legacy" else 3)
     assert settings["spawn"]["difficulty"] == 7.5
     assert settings["spawn"]["serve_forgiveness"] == 0.25
     assert settings["variables"]["DIFFICULTY"] == 7.5
@@ -79,8 +79,10 @@ def test_individuals_lineage_and_rng_parity(tmp_path, monkeypatch, render, varia
     calibration_path = ga.run_dir / "fitness_calibration.jsonl"
     if variant == "score-priority":
         calibration = [json.loads(line) for line in calibration_path.read_text(encoding="utf-8").splitlines()]
-        assert [row["sampled_generations"] for row in calibration] == [1, 2]
-        assert all(not row["frozen"] for row in calibration)
+        assert [row["generation"] for row in calibration] == [0, 1]
+        assert calibration[0]["progress_before"] == 0
+        assert calibration[1]["progress_before"] == calibration[0]["progress_after"]
+        assert calibration[1]["weight_used"] == calibration[0]["weight_next"]
     else:
         assert not calibration_path.exists()
     assert [a["generation"] for a in audits] == [0, 1]
@@ -142,6 +144,10 @@ def test_individuals_lineage_and_rng_parity(tmp_path, monkeypatch, render, varia
                 parts = [float(row[key]) for key in ("gap_score", "cpu_preference", "move_bonus",
                          "hits_score", "hits_streak_score")]
                 assert float(row["fitness"]) == pytest.approx(sum(parts))
+                assert float(row["movement_fraction"]) == pytest.approx(
+                    int(row["total_moves"]) / int(row["physical_steps"])
+                )
+                assert float(row["movement_weight"]) == calibration[generation]["weight_used"]
                 assert not row["pre_multiplier_sum"]
             else:
                 parts = [float(row[key]) for key in ("gap_score", "move_bonus", "hits_score",
@@ -228,32 +234,41 @@ def test_fitness_decomposition_matches_display_for_negative_gap():
     assert f"{fitness:.8f}" in player.get_scores()
 
 
-def test_cpu_movement_calibration_uses_five_generations_and_freezes(tmp_path):
+def test_movement_taper_uses_previous_population_median_and_never_reverses(tmp_path):
     players = [IndividualPlayer(), IndividualPlayer()]
     ga = GeneticAlgorithm(players, output_dir=tmp_path, render=False, fitness_variant="score-priority")
 
     def capture(generation, moves):
         ga.generation = generation
+        for player, count in zip(players, moves):
+            player.scores.left_moves = count
         zones = [
-            SimpleNamespace(ai_player=player, physical_steps=steps, cpu_moves=count,
+            SimpleNamespace(ai_player=player, physical_steps=steps, cpu_moves=0,
                             serves_total=1, serves_unsaveable_ai=0, serves_unsaveable_cpu=0)
-            for player, steps, count in zip(players, (100, 200), moves)
+            for player, steps in zip(players, (100, 200))
         ]
         ga._capture_gameplay(SimpleNamespace(zones=zones, normal_ticks=100, time_running=1))
 
     capture(0, (0, 0))
-    assert ga._movement_calibration.cpu_moves_per_physical_step == 0
-    for generation in range(1, 5):
-        capture(generation, (50, 100))
-    calibration = ga._movement_calibration
-    assert calibration.sampled_generations == 5
-    assert calibration.sampled_zones == 10
-    assert calibration.frozen
-    assert calibration.cpu_moves_per_physical_step == pytest.approx(0.4)
+    assert ga._movement_calibration.weight_used == 20
+    capture(1, (50, 100))
+    assert ga._movement_calibration.median_movement_fraction == 0.5
+    assert ga._movement_calibration.weight_used == 20
+    assert ga._movement_calibration.weight_next == 11
     assert [player.movement_physical_steps for player in players] == [100, 200]
-    capture(5, (100, 200))
-    assert ga._movement_calibration.cpu_moves_per_physical_step == pytest.approx(0.4)
-    assert ga._movement_calibration.sampled_generations == 5
+    capture(2, (10, 20))
+    assert ga._movement_calibration.progress_before == 0.5
+    assert ga._movement_calibration.progress_after == 0.5
+    assert ga._movement_calibration.weight_used == 11
+    capture(3, (100, 200))
+    assert ga._movement_calibration.weight_next == 2
+
+
+def test_score_priority_rejects_missing_gameplay_movement_data(tmp_path):
+    """Missing zones must not silently reuse the preceding generation's weight."""
+    ga = GeneticAlgorithm([IndividualPlayer(), IndividualPlayer()], render=False, output_dir=tmp_path)
+    with pytest.raises(RuntimeError, match="Missing gameplay movement data"):
+        ga._capture_gameplay(SimpleNamespace(zones=[]))
 
 
 def test_cpu_movement_counts_only_actual_position_changes():

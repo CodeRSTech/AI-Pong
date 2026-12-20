@@ -36,7 +36,8 @@ def test_snapshot_preserves_version_one_player_record_schema(tmp_path, variant):
     """Keep the saved score and fitness fields readable by version-one consumers."""
     player = IndividualPlayer()
     player.scores.player, player.scores.cpu, player.scores.left_moves = 3, 1, 2
-    player.calculate_fitness(variant)
+    player.movement_physical_steps = 10
+    player.calculate_fitness(variant, movement_bonus_weight=11)
     expected = {
         "scores": player.scores.as_dict(),
         "fit_scores": player.fit_scores.as_dict(),
@@ -74,6 +75,8 @@ def test_snapshot_preserves_version_one_player_record_schema(tmp_path, variant):
     restored, _ = load_population_snapshot(path)
     for name, value in expected.items():
         assert getattr(restored[0], name).as_dict() == value
+    assert restored[0].movement_physical_steps == 10
+    assert restored[0].movement_baseline_rate == player.movement_baseline_rate
 
 
 def test_snapshot_loads_original_version_one_dictionary_records(tmp_path):

@@ -189,7 +189,7 @@ def test_start_writes_reproducibility_settings(tmp_path):
 
 def test_fitness_errors_are_not_silently_ignored(tmp_path, monkeypatch):
     player = IndividualPlayer()
-    def fail(_variant):
+    def fail(_variant, *, movement_bonus_weight):
         raise ValueError("fitness failed")
 
     monkeypatch.setattr(player, "calculate_fitness", fail)

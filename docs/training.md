@@ -230,10 +230,20 @@ optimal target; compare the accompanying scores and validation results.
 `individuals.csv` has one row per individual per completed fitness calculation, with zero-based rank. Its exact columns are:
 
 ```text
-generation,rank,uid,origin,source_uid,parent_1_uid,parent_2_uid,crossover_cut_start,crossover_cut_end,age,player_score,cpu_score,score_gap,score_ratio,player_hits,cpu_hits,hits_ratio,hit_streak,winning_streak,left_moves,right_moves,total_moves,moves_ratio,normal_ticks,physical_steps,serves_total,serves_unsaveable_ai,serves_unsaveable_cpu,cpu_moves,fitness_variant,gap_score,cpu_preference,tie_budget,hits_score,hits_streak_score,move_bonus,movement_baseline_rate,movement_expected_moves,winning_streak_score,pre_multiplier_sum,score_ratio_multiplier,victory_bonus_multiplier,move_bonus_share,had_negative_pre_multiplier,fitness
+generation,rank,uid,origin,source_uid,parent_1_uid,parent_2_uid,crossover_cut_start,crossover_cut_end,age,player_score,cpu_score,score_gap,score_ratio,player_hits,cpu_hits,hits_ratio,hit_streak,winning_streak,left_moves,right_moves,total_moves,moves_ratio,normal_ticks,physical_steps,serves_total,serves_unsaveable_ai,serves_unsaveable_cpu,cpu_moves,fitness_variant,gap_score,cpu_preference,tie_budget,hits_score,hits_streak_score,move_bonus,movement_baseline_rate,movement_expected_moves,movement_fraction,movement_weight,winning_streak_score,pre_multiplier_sum,score_ratio_multiplier,victory_bonus_multiplier,move_bonus_share,had_negative_pre_multiplier,fitness
 ```
 
 The decomposition is captured from the fitness calculation and matches the display. Columns not applicable to a variant are empty; `settings.json` and each row identify the variant. Historical rows have a different schema. See [fitness](fitness.md) for formulas and calibration. `normal_ticks` and `physical_steps` distinguish timeout ticks from a zone's fast-forwarded decisions. The initial ball counts as one serve; each unsaveable counter covers only serves directed at that paddle.
+
+For score-priority version 3, `movement_fraction` is actual AI moves divided
+by physical steps, `movement_weight` is shared across the generation,
+`movement_baseline_rate` is 1, and `movement_expected_moves` is the zone's
+physical-step count. Older version 2 rows use `movement_baseline_rate` for
+the CPU reference instead; check `settings.json` for the fitness version.
+Version 3 calibration JSONL lines contain `generation`, `fitness_version`,
+`population_size`, `median_movement_fraction`, `progress_before`,
+`progress_after`, `weight_used`, and `weight_next`. This state is not
+persisted for exact resume.
 
 Each `ga_lineage.jsonl` object contains these exact top-level fields:
 

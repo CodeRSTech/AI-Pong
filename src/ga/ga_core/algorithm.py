@@ -8,12 +8,16 @@ import sys
 from datetime import datetime
 from itertools import count
 from pathlib import Path
+from statistics import median
 from time import perf_counter
 
 import numpy as np
 import torch
 
 from src.ga.player import FITNESS_VARIANTS, IndividualPlayer
+from src.ga.fitness import (
+    FINAL_MOVEMENT_WEIGHT, INITIAL_MOVEMENT_WEIGHT, movement_fraction, movement_weight,
+)
 from src.ga.player_state import FitnessVariant
 from src.ga.validation import EliteValidator
 from src.ga.validation_state import ValidationResult, ValidationStatus
@@ -26,7 +30,7 @@ from .artifacts import RunArtifacts
 from .configuration import FitnessConfiguration, RunConfiguration, SpawnConfiguration, ValidationConfiguration
 from .constants import MUTATION_PROBABILITY, MUTATION_SCALE
 from .evolution import create_offspring, refill_population, replace_with_offspring, select_survivors
-from .gameplay import GameplaySnapshot, MovementCalibration, MovementSample, ZoneSnapshot
+from .gameplay import GameplaySnapshot, MovementCalibration, ZoneSnapshot
 from .rendered import RenderedTraining
 from .telemetry import GenerationTelemetry
 
@@ -36,7 +40,6 @@ class GeneticAlgorithm:
 
     elite_factor = 0.1
     crossover_rate = 0.4
-    movement_calibration_generations = 5
     metric_fields = (
         "generation", "best_fitness", "mean_fitness", "median_fitness",
         "player_score", "cpu_score", "player_hits", "cpu_hits",
@@ -49,7 +52,7 @@ class GeneticAlgorithm:
         "normal_ticks", "physical_steps", "serves_total", "serves_unsaveable_ai",
         "serves_unsaveable_cpu", "cpu_moves", "fitness_variant", "gap_score", "cpu_preference", "tie_budget",
         "hits_score", "hits_streak_score", "move_bonus", "movement_baseline_rate",
-        "movement_expected_moves", "winning_streak_score", "pre_multiplier_sum",
+        "movement_expected_moves", "movement_fraction", "movement_weight", "winning_streak_score", "pre_multiplier_sum",
         "score_ratio_multiplier", "victory_bonus_multiplier", "move_bonus_share",
         "had_negative_pre_multiplier", "fitness",
     )
@@ -109,7 +112,8 @@ class GeneticAlgorithm:
         self.validation_achievement = None
         self._rendered = RenderedTraining(self)
         self._gameplay_snapshot = GameplaySnapshot()
-        self._movement_samples = []
+        self._movement_progress = 0.0
+        self._movement_bonus_weight = INITIAL_MOVEMENT_WEIGHT
         self._movement_calibration = None
         self._telemetry: GenerationTelemetry | None = None
         self._gameplay_started = None
@@ -151,9 +155,11 @@ class GeneticAlgorithm:
             verbose_logging=self.verbose_logging,
             fitness=FitnessConfiguration(
                 variant=self.fitness_variant,
-                version=2 if score_priority else 1,
-                movement_calibration_generations=self.movement_calibration_generations if score_priority else None,
-                movement_baseline="cpu_moves_per_physical_step" if score_priority else None,
+                version=3 if score_priority else 1,
+                movement_baseline="per_zone_physical_steps" if score_priority else None,
+                movement_weight_initial=INITIAL_MOVEMENT_WEIGHT if score_priority else None,
+                movement_weight_final=FINAL_MOVEMENT_WEIGHT if score_priority else None,
+                movement_progress="prior_population_median_high_water" if score_priority else None,
             ),
             spawn=SpawnConfiguration(
                 difficulty=geometry.difficulty,
@@ -257,7 +263,7 @@ class GeneticAlgorithm:
         """Calculate, rank, record, and checkpoint the current generation."""
         logger.info("Calculating fitness...")
         for player in self.population:
-            player.calculate_fitness(self.fitness_variant)
+            player.calculate_fitness(self.fitness_variant, movement_bonus_weight=self._movement_bonus_weight)
 
         self._finish_fitness_calculation()
         logger.info("Evaluating generation {} elite on fresh scenarios.", self.generation)
@@ -296,43 +302,39 @@ class GeneticAlgorithm:
             },
         )
         zones = self._gameplay_snapshot.zones
-        if not zones or self.fitness_variant != FitnessVariant.SCORE_PRIORITY:
+        if self.fitness_variant != FitnessVariant.SCORE_PRIORITY:
             return
-        if len(self._movement_samples) < self.movement_calibration_generations:
-            self._movement_samples.append(MovementSample(
-                cpu_moves=sum(zone.cpu_moves for zone in zones.values()),
-                physical_steps=sum(zone.physical_steps for zone in zones.values()),
-                zones=len(zones),
-            ))
-        total_moves = sum(sample.cpu_moves for sample in self._movement_samples)
-        total_steps = sum(sample.physical_steps for sample in self._movement_samples)
-        total_zones = sum(sample.zones for sample in self._movement_samples)
-        rate = total_moves / total_steps if total_steps else 0.0
-        self._movement_calibration = MovementCalibration(
-            generation=self.generation,
-            fitness_version=2,
-            sampled_generations=len(self._movement_samples),
-            sampled_zones=total_zones,
-            cpu_moves=total_moves,
-            physical_steps=total_steps,
-            mean_cpu_moves_per_zone=total_moves / total_zones,
-            cpu_moves_per_physical_step=rate,
-            frozen=len(self._movement_samples) == self.movement_calibration_generations,
-        )
-        if rate == 0:
-            logger.warning("CPU movement calibration is zero; movement receives no fitness bonus.")
+        if not zones:
+            raise RuntimeError("Missing gameplay movement data for the population.")
+        fractions = []
         for player in self.population:
             zone = zones.get(id(player))
             if zone is None:
                 raise RuntimeError("Missing gameplay movement data for a population member.")
-            player.movement_baseline_rate = rate
             player.movement_physical_steps = zone.physical_steps
+            fractions.append(movement_fraction(
+                player.scores.left_moves + player.scores.right_moves, zone.physical_steps,
+            ))
+        observed = median(fractions)
+        previous_progress = self._movement_progress
+        self._movement_bonus_weight = movement_weight(previous_progress)
+        self._movement_progress = max(previous_progress, observed)
+        self._movement_calibration = MovementCalibration(
+            generation=self.generation,
+            fitness_version=3,
+            population_size=len(fractions),
+            median_movement_fraction=observed,
+            progress_before=previous_progress,
+            progress_after=self._movement_progress,
+            weight_used=self._movement_bonus_weight,
+            weight_next=movement_weight(self._movement_progress),
+        )
 
     def _begin_telemetry(self) -> None:
         """Write individual telemetry and initialize generation lineage records."""
         self._telemetry = GenerationTelemetry(
             self.run_dir, self.population, self.generation, self._gameplay_snapshot,
-            self.fitness_variant, self.render, self.timeout, self.individual_fields,
+            self.fitness_variant, self.render, self.timeout, self.individual_fields, self._movement_bonus_weight,
         )
 
     def _record_validation(self, result: ValidationResult) -> None:

@@ -118,7 +118,7 @@ class RenderedTraining:
         if self.phase == RenderedPhase.FITNESS:
             end = min(self.fitness_cursor + 16, len(ga.population))
             for player in ga.population[self.fitness_cursor:end]:
-                player.calculate_fitness(ga.fitness_variant)
+                player.calculate_fitness(ga.fitness_variant, movement_bonus_weight=ga._movement_bonus_weight)
             self.fitness_cursor = end
             if self.fitness_cursor == len(ga.population):
                 ga._finish_fitness_calculation()

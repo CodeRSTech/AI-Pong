@@ -53,44 +53,76 @@ def test_fitness_rewards_winning():
 
 
 @pytest.mark.parametrize("cpu", [0, 1, 10, 1000])
-def test_fitness_prioritizes_gap_and_fewer_cpu_points(cpu):
+def test_fitness_prioritizes_gap_and_fewer_cpu_points_for_equal_movement(cpu):
     weaker = IndividualPlayer()
     stronger = IndividualPlayer()
     weaker.scores.player, weaker.scores.cpu = cpu + 4, cpu + 1
-    weaker.scores.player_hits, weaker.scores.hit_streak, weaker.scores.left_moves = 100000, 100000, 100000
-    weaker.movement_baseline_rate = 0.1
-    weaker.movement_physical_steps = 1
+    weaker.scores.player_hits, weaker.scores.hit_streak = 100000, 100000
     stronger.scores.player, stronger.scores.cpu = cpu + 3, cpu
     assert stronger.calculate_fitness("score-priority") > weaker.calculate_fitness("score-priority")
     stronger.scores.player, stronger.scores.cpu = cpu + 4, cpu
     assert stronger.calculate_fitness("score-priority") > weaker.calculate_fitness("score-priority")
 
 
-def test_movement_reward_is_bounded_and_requires_calibration():
+def test_movement_reward_is_bounded_by_physical_steps():
     player = IndividualPlayer()
     player.scores.left_moves = 100
     player.calculate_fitness("score-priority")
     assert player.fitness_decomposition.move_bonus == 0
-    player.movement_baseline_rate = 0.5
     player.movement_physical_steps = 100
     player.calculate_fitness("score-priority")
     capped = player.fitness_decomposition.move_bonus
-    player.scores.right_moves = 10000
-    player.calculate_fitness("score-priority")
-    assert player.fitness_decomposition.move_bonus == capped
-    assert 0 < capped <= player.fitness_decomposition.tie_budget * 0.1
+    assert capped == pytest.approx(20)
+    assert player.movement_baseline_rate == player.fitness_decomposition.movement_baseline_rate == 1
+    player.scores.right_moves = 1
+    with pytest.raises(ValueError, match="cannot exceed physical steps"):
+        player.calculate_fitness("score-priority")
 
 
 @pytest.mark.parametrize(("steps", "moves"), [(100, 25), (1000, 250)])
-def test_movement_tie_break_scales_with_physical_opportunities(steps, moves):
+def test_movement_reward_scales_with_physical_opportunities(steps, moves):
     player = IndividualPlayer()
-    player.movement_baseline_rate = 0.5
     player.movement_physical_steps = steps
     player.scores.left_moves = moves
     player.calculate_fitness("score-priority")
-    assert player.fitness_decomposition.move_bonus == pytest.approx(
-        player.fitness_decomposition.tie_budget * 0.1 * 0.5
-    )
+    assert player.fitness_decomposition.move_bonus == pytest.approx(10)
+
+
+def test_movement_curve_has_diminishing_increments():
+    player = IndividualPlayer()
+    player.movement_physical_steps = 100
+    bonuses = []
+    for moves in (0, 25, 50, 75, 100):
+        player.scores.left_moves = moves
+        player.calculate_fitness("score-priority")
+        bonuses.append(player.fitness_decomposition.move_bonus)
+    assert bonuses == pytest.approx([0, 10, 15, 18, 20])
+    assert all(a > b for a, b in zip(np.diff(bonuses), np.diff(bonuses)[1:]))
+
+
+def test_early_movement_can_overcome_a_limited_score_deficit():
+    moving, stationary = IndividualPlayer(), IndividualPlayer()
+    moving.scores.cpu = 10
+    moving.scores.left_moves = moving.movement_physical_steps = 100
+    assert moving.calculate_fitness() > stationary.calculate_fitness()
+    moving.scores.cpu = 30
+    assert moving.calculate_fitness() < stationary.calculate_fitness()
+    moving.scores.cpu = 10
+    assert moving.calculate_fitness(movement_bonus_weight=2) < stationary.calculate_fitness()
+
+
+@pytest.mark.parametrize("steps", [-1, 1.5, True, 2**31])
+def test_fitness_rejects_invalid_physical_step_counts(steps):
+    player = IndividualPlayer()
+    player.movement_physical_steps = steps
+    with pytest.raises(ValueError, match="physical_steps"):
+        player.calculate_fitness()
+
+
+@pytest.mark.parametrize("weight", [1.99, 20.01, float("nan"), float("inf")])
+def test_fitness_rejects_invalid_movement_weights(weight):
+    with pytest.raises(ValueError, match="Movement weight"):
+        IndividualPlayer().calculate_fitness(movement_bonus_weight=weight)
 
 
 @pytest.mark.parametrize("value", [-1, 1.5, True, 2**31])

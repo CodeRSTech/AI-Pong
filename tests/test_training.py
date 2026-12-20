@@ -238,6 +238,13 @@ def test_headless_epoch_uses_configured_time_step(monkeypatch):
         def __init__(self, players, **kwargs):
             captured["players"] = players
             captured["settings"] = kwargs
+            self.zones = [
+                SimpleNamespace(
+                    ai_player=player, physical_steps=0, cpu_moves=0, serves_total=1,
+                    serves_unsaveable_ai=0, serves_unsaveable_cpu=0,
+                )
+                for player in players
+            ]
 
         def run_headless(self, step_delta, progress_callback=None):
             captured["step_delta"] = step_delta
@@ -409,7 +416,8 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
     from src.ga.validation import ValidationScenario
 
     class FakeZone:
-        def __init__(self):
+        def __init__(self, player):
+            self.ai_player = player
             self.ball = SimpleNamespace(
                 pos_x=0,
                 pos_y=0,
@@ -419,6 +427,9 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
             self.cpu_paddle = SimpleNamespace(pos_x=0)
             self.cpu_moves = 0
             self.physical_steps = 0
+            self.serves_total = 1
+            self.serves_unsaveable_ai = 0
+            self.serves_unsaveable_cpu = 0
 
         def reset_serve_counters(self):
             pass
@@ -463,7 +474,7 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
             self.validation_scenario = validation_scenario
             self.validation_count = validation_count
             self.paddle_widths.append((phase, paddle_width))
-            self.zones = [FakeZone()]
+            self.zones = [FakeZone(player) for player in players]
             self.time_running = 0
             self.normal_ticks = 0
             self._finished = False

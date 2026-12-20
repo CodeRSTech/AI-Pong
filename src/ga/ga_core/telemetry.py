@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from statistics import mean, median
 
+from src.ga.fitness import movement_fraction
 from src.ga.player import IndividualPlayer
 from src.ga.player_state import FitnessVariant, PlayerOrigin
 from .gameplay import GameplaySnapshot
@@ -31,6 +32,7 @@ class IndividualTelemetry:
     player: IndividualPlayer
     snapshot: GameplaySnapshot
     fitness_variant: str
+    movement_weight: float
 
     def as_dict(self) -> dict:
         """Return the existing individual CSV row fields."""
@@ -57,6 +59,11 @@ class IndividualTelemetry:
             "total_moves": fit.total_moves, "moves_ratio": fit.move_ratio,
             "normal_ticks": self.snapshot.normal_ticks,
             "fitness_variant": self.fitness_variant,
+            "movement_fraction": (
+                movement_fraction(scores.left_moves + scores.right_moves, zone.physical_steps)
+                if self.fitness_variant == FitnessVariant.SCORE_PRIORITY and zone is not None else None
+            ),
+            "movement_weight": self.movement_weight if self.fitness_variant == FitnessVariant.SCORE_PRIORITY else None,
             **(zone.as_dict() if zone is not None else {}),
             **decomposition.as_dict(),
         }
@@ -75,11 +82,12 @@ class GenerationTelemetry:
         render: bool,
         timeout: float,
         individual_fields: tuple[str, ...],
+        movement_weight: float,
     ) -> None:
         """Write evaluated-player rows and initialize typed lineage records."""
         self.run_dir = run_dir
         rows = [
-            IndividualTelemetry(generation, rank, player, snapshot, fitness_variant)
+            IndividualTelemetry(generation, rank, player, snapshot, fitness_variant, movement_weight)
             for rank, player in enumerate(population)
         ]
         if not rows:

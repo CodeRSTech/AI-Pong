@@ -13,15 +13,14 @@ contains fields such as `pre_multiplier_sum` and `score_ratio_multiplier`.
 
 ## Score-priority (`score-priority`)
 
-This is the current default. It ranks the AI's score gap first. Among equal
-gaps, fewer CPU points always wins: a 3–0 result ranks above 5–2. Returns,
-hit streaks and CPU-calibrated movement are bounded tie-breakers; they cannot
-overcome either match-result priority. A larger gap wins even when the other
-player has a higher win rate.
+The default's **version 3** combines match results with an experimental
+movement incentive. Despite the name, movement can outweigh a better score
+gap. The goal is to encourage exploration early, then give results more
+influence as the population becomes more active.
 
-Let \(P\) and \(C\) be the AI and CPU points, \(H\) the AI hits, \(S\) its
-longest hit streak, \(M\) its actual movement count, and \(E\) the CPU
-movement baseline rate times this zone's physical steps:
+Let \(P\) and \(C\) be AI and CPU points, \(H\) AI hits, \(S\) the longest
+AI hit streak, \(A\) actual AI position-changing moves, and \(N\) the play
+zone's physical steps:
 
 \[
 \begin{aligned}
@@ -30,49 +29,80 @@ Q_C &= \frac{0.5}{C+1}, &
 B_C &= \frac{0.25}{(C+1)(C+2)},\\
 R &= \frac{H}{H+C+1}, &
 T &= \frac{S}{S+1}, &
-D &= \begin{cases}
-\min(1, M/E), & E>0,\\
-0, & E=0,
+x &= \begin{cases}
+A/N, & N>0,\\
+0, & N=0,
 \end{cases}\\
-F_{\text{score-priority}} &= G + Q_C +
-B_C(0.7R + 0.2T + 0.1D).
+D(x) &= \frac{1.5x}{0.5+x}, &
+F &= G + Q_C + B_C(0.7R + 0.2T) + wD(x).
 \end{aligned}
 \]
 
-The tie-break components total at most \(B_C\), less than the difference
-\(2B_C\) between consecutive CPU-preference values. This preserves the
-fewer-CPU-points ordering; the fractional terms also preserve score-gap
-priority. Movement does not reward balanced left/right counts. Selection uses
-numeric fitness distances as well as rank, so this ordering does not guarantee
-a particular evolutionary outcome.
+The normalized curve reaches 1 at \(x=1\), but gives diminishing returns:
+movement on 25%, 50%, 75%, and 100% of steps earns 50%, 75%, 90%, and
+100% of the current movement weight, respectively. For example, 50 actual
+moves in 100 physical steps at weight 20 earns a bonus of 15. Invalid
+positive-step counts above the available steps are rejected. A direct Python
+fitness calculation without a physical-step count receives no movement
+bonus; the training loop supplies each player's own count.
 
-### Movement calibration
+The score terms still favor larger gaps and fewer CPU points when movement is
+equal. Movement does not reward balanced directions, and its maximum
+difference of \(w\) can outweigh score differences. Selection uses numeric
+fitness distances as well as rank, so this formula does not guarantee a
+particular evolutionary outcome.
 
-During the first five completed training generations, the reference is the
-total number of actual CPU paddle position changes across all play zones
-divided by their total physical steps:
+### Population-based taper
+
+For completed generation \(g\), calculate the median movement fraction
+\(m_g\) across **all** its players. The progress high-water mark and
+population-shared weight are:
 
 \[
-\rho_{\text{CPU}} =
-\frac{\sum_{\text{calibration zones}} \text{CPU position changes}}
-     {\sum_{\text{calibration zones}} \text{physical steps}},
-\qquad E = \rho_{\text{CPU}} \times
-\text{this zone's physical steps}.
+\begin{aligned}
+p_{-1} &= 0, & p_g &= \max(p_{g-1},m_g),\\
+w_g &= 20 - 18p_{g-1}, & w_{g+1} &= 20 - 18p_g.
+\end{aligned}
 \]
 
-The current generation is included; the measured rate is shared by its
-players and freezes after generation five. Shorter runs use the partial
-reference, and validation games do not contribute. CPU movement counts
-fractional position changes after clamping. AI movement counts actual
-left/right position changes. Fast-forward can give different zones different
-numbers of physical steps, so each AI's expected moves are scaled by its own
-opportunities.
+Thus generation 0 uses 20; if its median is 0.5, generation 1 uses 11.
+The weight cannot increase after a less-active generation and never falls
+below 2. Validation scenarios do not alter progress. The weights and taper
+are provisional design choices, **not empirically established optima**.
 
-If no CPU movement was observed, the movement reward is zero and training
-logs a warning. A CPU reference is a population-wide activity estimate, not
-proof that movement is useful or optimal. `fitness_calibration.jsonl` records
-the reference and sample coverage for every generation even when verbose
-logs are disabled.
+!!! warning "Activity is not skill"
+    Moving every step is an upper reference, not a proven optimal strategy.
+    Oscillation or moving away from the ball can earn a large reward while
+    losing. An unusually active population can permanently reduce the weight
+    even if its activity later regresses. Judge experiments by held-out wins,
+    losses, score gaps, and shutouts as well as movement.
+
+### Why compare with physical steps?
+
+The CPU follows the ball only while it approaches the CPU paddle. Comparing
+AI movement to CPU movement can therefore understate the AI's available
+opportunities. However, assuming the ball spends exactly half its time
+travelling each way, or prescribing a fixed 2× or 2.2× CPU count, is not
+reliable: trajectories, wall clamps, fast-forward and decision timing vary.
+In an interrupted legacy run, 2.2× the CPU count exceeded the AI's physical
+steps in 7 of the last 10 fully validated training winners and 17 of their 20
+validation scenarios.
+
+Both counts measure position changes, not distance: even a tiny CPU move
+counts, while an AI action against a wall does not. Per-zone physical steps
+account for different fast-forward opportunities but do not measure whether a
+move was useful. See [movement telemetry](training.md#comparing-ai-and-cpu-movement)
+for the legacy-run analysis command.
+
+??? note "Version 2 and recorded calibration"
+    Older score-priority version 2 used five-generation CPU movement
+    calibration and movement only as a small tie-breaker. Version 3 no
+    longer uses the CPU count in fitness; its `fitness_calibration.jsonl`
+    records the generation median, high-water mark and weights, even when
+    verbose logging is disabled. Read old calibration records using the
+    `fitness.version` in their `settings.json`; their fields differ.
+    Population snapshots are not an exact training-resume mechanism and do
+    not persist this population-level progress.
 
 ## Legacy (`legacy`)
 
@@ -111,9 +141,14 @@ does not use CPU movement calibration.
 ## Comparing variants
 
 Fitness values and selection probabilities are not comparable between
-variants. Checkpoint tensor shapes are unchanged. !!! warning "Default does not imply improved performance"
-    Score-priority is the default, but its performance improvement has
-    **not been established**: limited exploratory runs showed stationary
-    elites and worse held-out score gaps. See the
+variants or score-priority versions. Checkpoint tensor shapes are unchanged.
+The original version-2 implementation remains available at Git revision
+`af369b2` for isolated comparisons; it is not a selectable policy in
+version 3.
+
+!!! warning "Default does not imply improved performance"
+    Version 3's performance improvement has **not been established**.
+    Limited exploratory runs of version 2 showed stationary elites and worse
+    held-out score gaps. See the
     [benchmark findings](benchmark-report.md#exploratory-fitness-comparison)
     and evaluate with independent seeds and held-out scenarios.

@@ -37,10 +37,13 @@ Notable project changes are recorded here. This changelog may not include every 
 - Separated Arcade presentation, simulation helpers, crossover, trace
   validation, and benchmark artifact handling into focused modules.
 - Added `--fitness score-priority`, now the default for CLI and Python
-  training. The score-first function uses bounded return and CPU-calibrated
-  movement tie-breakers; `--fitness legacy` selects the previous formula.
-  Run telemetry identifies the variant; fitness values are not comparable and
-  checkpoint shapes are unchanged. Improved performance is not established.
+  training. Version 3 replaces the previous CPU-calibrated movement tie-breaker
+  with an experimental physical-step movement reward that tapers with
+  population activity; movement can outweigh score differences.
+  `--fitness legacy` is unchanged. Settings identify the fitness version,
+  calibration telemetry has a new schema, and fitness values across versions
+  are not comparable. Checkpoint shapes are unchanged; improved performance
+  is not established.
 - Rendered training now uses the same fixed simulation timestep as headless
   training and validation. Slow rendering may take longer in wall-clock time.
 - Replaced the estimated 1% unsaveable-serve target with `DIFFICULTY`
