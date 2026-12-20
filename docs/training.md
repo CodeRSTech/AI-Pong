@@ -51,7 +51,7 @@ The initial population size defaults to 200. Choose another size with `python -m
 
 ## Mutation and selection
 
-Mutation settings are currently code constants rather than CLI options: offspring use a mutation scale of `0.2`, and each parameter has the network's default mutation probability of `0.1`. The GA's elite factor (`0.1`) and crossover rate (`0.4`) are in `src/ga/ga_core.py`. Each run records its seed and settings in `settings.json`, one training row per generation in `metrics.csv`, and validation summaries/scenarios in `validation.csv` and `validation_scenarios.jsonl`.
+Mutation settings are currently code constants rather than CLI options: offspring use a mutation scale of `0.2` and a per-parameter mutation probability of `0.1`, defined in `src/ga/ga_core/constants.py`. The GA's elite factor (`0.1`) and crossover rate (`0.4`) are in `src/ga/ga_core/algorithm.py`. Each run records its seed and settings in `settings.json`, one training row per generation in `metrics.csv`, and validation summaries/scenarios in `validation.csv` and `validation_scenarios.jsonl`.
 
 ## Fitness function
 
@@ -75,9 +75,17 @@ Headless runs report progress every tenth of each generation, including measured
 
 Rendered `src.main` training and `src.tester` playback use synthesized paddle-hit, wall-bounce, and scoring sounds by default. Use `--no-sound` to mute either rendered command. Headless training does not initialize or play sounds.
 
-Press **N** in either rendered window to hide or show the network panel. The
-panel starts visible. Hiding it narrows the window to the unchanged court and
-skips the panel's drawing and display-only inference; the setting persists
+Press **N** in either rendered window to hide or show the player dashboard. The
+bottom of the panel shows the displayed player's live score, hits, AI total
+and left/right movement counts, CPU movement count, and current and best hit
+and win streaks. During validation
+these belong to the displayed validation player; they are not a population
+summary. Movement counts reflect actual position changes, not attempted moves.
+The progress bar shows the current game's simulated time against its timeout,
+not elapsed wall time. It resets for each validation scenario and labels
+selection and other untimed phases without a percentage. Unlimited playback
+has no percentage. The dashboard starts visible. Hiding it narrows the window
+to the unchanged court and skips dashboard drawing and display-only inference; the setting persists
 across training and validation phases in the same window.
 
 ## Rendered generation lifecycle
@@ -145,7 +153,79 @@ limitations without overstating them.
 
 Each training run creates a timestamped subdirectory under `runs/` (or the path specified with `--output-dir`). It contains `settings.json`, `metrics.csv`, `validation.csv`, `validation_scenarios.jsonl`, `elite_model.pt`, and top-player checkpoints under `checkpoints/`. Score-priority runs also write `fitness_calibration.jsonl`, even with verbose logs disabled. Metrics and the generation checkpoints, including `elite_model.pt`, are saved after fitness ranking and before validation. The elite file is overwritten each generation with that generation's fitness winner; it is not the best-ever model and may not pass validation. Validation records are appended after the entire scenario suite finishes. The [1.4.0 release notes](releases/1.4.0.md#run-directory-and-artifact-formats) describe the original artifact fields and timing; use the [2.0.0 artifact additions](releases/2.0.0.md#commands-and-run-artifacts) and the current telemetry fields below for subsequent changes.
 
-Runs also write `individuals.csv` after fitness ranking and `ga_lineage.jsonl` after reproduction. Disable these two artifacts with `--no-verbose-logs`; `settings.json` records `verbose_logging`. An interrupted rendered run can therefore have an individual row set without a corresponding completed lineage record.
+Runs also write `individuals.csv` after fitness ranking and `ga_lineage.jsonl`
+and `selection_details.jsonl` after reproduction. Disable these artifacts
+with `--no-verbose-logs`; `settings.json` records `verbose_logging`. An
+interrupted run can therefore have individual rows without corresponding
+completed selection records.
+
+Each `selection_details.jsonl` line connects evaluated players to selection
+decisions using their `uid`. It records the selection probability and actual
+draw, elite copies and their retention, parent use, removal stages, and the
+next population. The summary includes stationary players, score and fitness
+distributions, and counts of fresh players and offspring created and retained.
+The existing `individuals.csv` contains the complete score and fitness
+breakdown. No per-step actions are recorded; these additional records grow
+with population size and generation count. `settings.json` identifies the
+selection policy.
+
+### Comparing AI and CPU movement
+
+For each evaluated training player, `individuals.csv` records `left_moves`,
+`right_moves`, `total_moves`, `cpu_moves`, `normal_ticks`, and
+`physical_steps`, along with the generation, rank, UID, and scores. The CPU
+count belongs to that player's own play zone. Each completed validation
+scenario in `validation_scenarios.jsonl` independently records the same
+movement and step fields with its score and scenario settings. Benchmark
+scenario output also includes these validation fields.
+
+Both movement counts measure physical decisions where the paddle's position
+changed, not attempted actions or distance. In particular, the CPU only
+tracks the ball when it is moving toward the CPU; it does not necessarily
+move on every step, and even a very small CPU displacement counts as a move.
+Compare AI and CPU counts as an empirical activity measure, not equal distance
+or proof of skill. A stationary AI may be waiting or pushing against a wall;
+the counters do not distinguish these actions.
+
+The configured duration and tick settings determine the approximate
+normal-time tick budget. Actual per-zone `physical_steps` can differ because
+of trajectory-dependent fast-forwarding, so neither physical steps nor CPU
+movement can be predicted exactly from the normal-time budget. The recorded
+counts are specific to their game or scenario.
+
+Leave verbose logging enabled to collect per-individual training data:
+`--no-verbose-logs` omits `individuals.csv`. Validation scenario movement
+remains recorded even when verbose logging is disabled. Older runs may lack
+these fields; missing counts cannot be inferred reliably from aggregate
+results.
+
+For example, from the repository root in PowerShell, start a separate legacy
+run with the same settings used in the recent 200-player investigation:
+
+```powershell
+python -m src.main --population 200 --generations 75 --seed 334 --timeout 15 --output-dir runs --fps 144 --speed 2.5 --steps-per-frame 15 --torch-threads 1 --validation-games 2 --difficulty 5 --fitness legacy
+```
+
+This command requires the installed project dependencies and opens the
+rendered training window. The terminal prints the new timestamped run path;
+keep that directory to analyze the results after the process stops.
+
+After a legacy run has stopped, inspect its last ten fully validated
+generation winners from the repository root in PowerShell. Replace
+`<timestamp>` with the run directory printed during training:
+
+```powershell
+python -m scripts.analyze_movement --run-dir "runs\<timestamp>" --stopped-run
+```
+
+The command prints JSON containing the source settings, each winner's
+AI-to-CPU movement ratio and validation results, and the median of those ten
+ratios. It requires verbose training records and validation movement fields;
+older or incomplete runs may not contain them. It rejects a zero CPU count
+for a selected winner instead of inventing a ratio. The command only reads
+the run; `--stopped-run` confirms that the operator stopped training, but
+does not lock it. A candidate ratio measures movement counts, not skill or an
+optimal target; compare the accompanying scores and validation results.
 
 `individuals.csv` has one row per individual per completed fitness calculation, with zero-based rank. Its exact columns are:
 
