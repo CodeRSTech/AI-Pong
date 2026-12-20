@@ -8,7 +8,10 @@ import torch
 
 from src import main, tester, train
 from src.ga import GeneticAlgorithm
+from src.ga.ga_core.rendered import RenderedPhase
 from src.ga.player import IndividualPlayer
+from src.ga.player_state import DisplayScores
+from src.ga.validation_state import ValidationResult
 from src.game import Game
 from src.tester import find_latest_checkpoint, load_player
 from src.training_cli import run_training, seed_everything
@@ -264,13 +267,13 @@ def test_headless_epoch_uses_configured_time_step(monkeypatch):
 def test_rendered_training_uses_fixed_delta_regardless_of_callback(callback_delta):
     ga = GeneticAlgorithm([IndividualPlayer(), IndividualPlayer()], fps=20, speed=2, steps_per_frame=3)
     seen = []
-    ga._rendered_game = SimpleNamespace(
+    ga._rendered.game = SimpleNamespace(
         run_steps=lambda count, delta: seen.append((count, delta)),
         get_display_player=lambda: None,
         is_finished=False,
     )
-    ga._rendered_phase = "gameplay"
-    ga._update_rendered_training(callback_delta)
+    ga._rendered.phase = RenderedPhase.GAMEPLAY
+    ga._rendered.update(callback_delta)
     assert seen == [(3, pytest.approx(1 / 120))]
 
 
@@ -282,19 +285,19 @@ def test_rendered_and_headless_training_use_same_tick_budget(monkeypatch, tmp_pa
             seed=311, timeout=0.11, fps=20, speed=2, steps_per_frame=3, sound_enabled=False,
         )
         if render:
-            ga._begin_rendered_generation(0)
-            monkeypatch.setattr(ga, "_set_display_scores", lambda game: None)
-            while ga._rendered_phase == "gameplay":
-                ga._update_rendered_training(0.9)
+            ga._rendered.begin_generation(0)
+            monkeypatch.setattr(ga._rendered, "set_display_scores", lambda game: None)
+            while ga._rendered.phase == RenderedPhase.GAMEPLAY:
+                ga._rendered.update(0.9)
         else:
             ga.epoch()
         return ga
 
     headless = run(False)
     rendered = run(True)
-    assert rendered._gameplay_snapshot["normal_ticks"] == headless._gameplay_snapshot["normal_ticks"]
-    assert rendered._gameplay_snapshot["simulated_time_seconds"] == pytest.approx(
-        headless._gameplay_snapshot["simulated_time_seconds"]
+    assert rendered._gameplay_snapshot.normal_ticks == headless._gameplay_snapshot.normal_ticks
+    assert rendered._gameplay_snapshot.simulated_time_seconds == pytest.approx(
+        headless._gameplay_snapshot.simulated_time_seconds
     )
     assert [p.scores for p in rendered.population] == [p.scores for p in headless.population]
 
@@ -320,11 +323,14 @@ def test_validator_generates_fresh_scenarios_in_configured_ranges(monkeypatch, p
                 ),
                 ai_paddle=SimpleNamespace(pos_x=0),
                 cpu_paddle=SimpleNamespace(pos_x=0),
+                cpu_moves=0,
+                physical_steps=0,
                 reset_serve_counters=lambda: None,
                 record_serve=lambda ball: None,
             )]
             self.timeout = kwargs["timeout"]
             self.paddle_width = kwargs["paddle_width"]
+            self.normal_ticks = 0
 
         def run_headless(self, step_delta):
             zone = self.zones[0]
@@ -338,8 +344,13 @@ def test_validator_generates_fresh_scenarios_in_configured_ranges(monkeypatch, p
                 zone.cpu_paddle.pos_x,
             ))
             scenario_index = len(applied_scenarios) - 1
-            self.player.scores["Player"] = int(scenario_index < self.win_count)
-            self.player.scores["CPU"] = int(scenario_index >= self.shutout_count)
+            self.player.scores.player = int(scenario_index < self.win_count)
+            self.player.scores.cpu = int(scenario_index >= self.shutout_count)
+            self.player.scores.left_moves = scenario_index
+            self.player.scores.right_moves = 1
+            zone.cpu_moves = scenario_index + 2
+            zone.physical_steps = scenario_index + 3
+            self.normal_ticks = scenario_index + 3
 
     monkeypatch.setattr("src.game.Game", FakeGame)
     validator = EliteValidator(seed=23, games=20, paddle_width=paddle_width)
@@ -370,12 +381,17 @@ def test_validator_generates_fresh_scenarios_in_configured_ranges(monkeypatch, p
     assert len({scenario.ai_paddle_x for scenario in scenarios}) > 1
     assert len({scenario.cpu_paddle_x for scenario in scenarios}) > 1
     assert scenarios != validator.scenarios_for(1)
-    assert result["win_rate"] == 1
-    assert result["shutout_rate"] == 1
-    assert result["reached"]
+    assert result.win_rate == 1
+    assert result.shutout_rate == 1
+    assert result.reached
     assert len(applied_scenarios) == 20
     assert all(6 <= applied[0] <= 18 and applied[1] == paddle_width for applied in applied_scenarios)
-    assert all(scenario["paddle_width"] == paddle_width for scenario in result["scenarios"])
+    assert all(scenario.paddle_width == paddle_width for scenario in result.scenarios)
+    for index, scenario in enumerate(result.scenarios):
+        assert (scenario.left_moves, scenario.right_moves, scenario.total_moves) == (index, 1, index + 1)
+        assert (scenario.cpu_moves, scenario.normal_ticks, scenario.physical_steps) == (
+            index + 2, index + 3, index + 3
+        )
     assert random.getstate() == python_state
     assert all(np.array_equal(actual, expected) if isinstance(actual, np.ndarray) else actual == expected
                for actual, expected in zip(np.random.get_state(), numpy_state))
@@ -384,9 +400,9 @@ def test_validator_generates_fresh_scenarios_in_configured_ranges(monkeypatch, p
     applied_scenarios.clear()
     FakeGame.win_count = 18
     below_target = validator.evaluate(elite, 2)
-    assert below_target["win_rate"] == 0.9
-    assert below_target["shutout_rate"] == 1
-    assert not below_target["reached"]
+    assert below_target.win_rate == 0.9
+    assert below_target.shutout_rate == 1
+    assert not below_target.reached
 
 
 def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, monkeypatch):
@@ -401,6 +417,8 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
             )
             self.ai_paddle = SimpleNamespace(pos_x=0)
             self.cpu_paddle = SimpleNamespace(pos_x=0)
+            self.cpu_moves = 0
+            self.physical_steps = 0
 
         def reset_serve_counters(self):
             pass
@@ -418,7 +436,7 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
             self.training_close_callback = None
             self.validation_status = kwargs["validation_status"]
             self.sound_enabled = kwargs["sound_enabled"]
-            self.training_scores = {}
+            self.training_scores = DisplayScores()
             self.validation_record = (0, 0, 0)
             self.configure_calls = 0
             self.started = 0
@@ -447,6 +465,7 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
             self.paddle_widths.append((phase, paddle_width))
             self.zones = [FakeZone()]
             self.time_running = 0
+            self.normal_ticks = 0
             self._finished = False
             self.configure_calls += 1
 
@@ -456,8 +475,8 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
 
         def run_steps(self, steps, step_delta):
             self.simulation_steps.append((steps, step_delta))
-            self.players[0].scores["Player"] = 1
-            self.players[0].scores["CPU"] = 0
+            self.players[0].scores.player = 1
+            self.players[0].scores.cpu = 0
             self.time_running = self.timeout
             self._finished = True
 
@@ -467,13 +486,13 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
         def start(self):
             self.started += 1
             for _ in range(80):
-                if ga._rendered_phase in ("complete", "stopped"):
+                if ga._rendered.phase in (RenderedPhase.COMPLETE, RenderedPhase.STOPPED):
                     break
                 self.training_update_callback(1 / 60)
                 self.drawn_phases.append(
                     (self.training_phase, self.validation_scenario, self.validation_count)
                 )
-            assert ga._rendered_phase == "complete"
+            assert ga._rendered.phase == RenderedPhase.COMPLETE
 
     monkeypatch.setattr("src.game.Game", FakeGame)
     monkeypatch.setitem(VARIABLES, "PADDLE_WIDTH", 110)
@@ -551,13 +570,13 @@ def test_closing_during_validation_restores_rng_and_stops_transitions():
 
     ga = GeneticAlgorithm([IndividualPlayer(), IndividualPlayer()], render=True, timeout=1)
     closed = []
-    ga._validation_run = SimpleNamespace(close=lambda: closed.append(True))
-    ga._rendered_phase = "validation"
-    ga._cancel_rendered_training()
-    ga._update_rendered_training(1 / 60)
+    ga._rendered.validation_run = SimpleNamespace(close=lambda: closed.append(True))
+    ga._rendered.phase = RenderedPhase.VALIDATION
+    ga._rendered.cancel()
+    ga._rendered.update(1 / 60)
 
     assert closed == [True]
-    assert ga._rendered_phase == "stopped"
+    assert ga._rendered.phase == RenderedPhase.STOPPED
     assert ga.generation == 0
 
 
@@ -594,7 +613,7 @@ def test_rendered_and_headless_validation_share_scenario_metrics():
     missed = not is_serve_reachable(zone.serve_geometry, zone.ball.pos_x, zone.ball.pos_y,
                                     zone.ball.speed.x, zone.ball.speed.y, paddle.pos_x)
     assert zone.serves_unsaveable_ai + zone.serves_unsaveable_cpu == int(missed)
-    step_delta = 1 / 60
+    step_delta = 1 / (validator.fps * validator.speed * validator.steps_per_frame)
     while not rendered_run.is_complete:
         rendered_run.advance(1, step_delta)
 
@@ -644,7 +663,7 @@ def test_headless_run_records_and_validates_training_width(tmp_path, monkeypatch
 def test_run_records_and_warns_when_requested_forgiveness_is_clamped(tmp_path, monkeypatch):
     """Keep requested and achievable margins distinct in reproducibility data."""
     warnings = []
-    monkeypatch.setattr("src.ga.ga_core.logger.warning", lambda *args: warnings.append(args))
+    monkeypatch.setattr("src.ga.ga_core.algorithm.logger.warning", lambda *args: warnings.append(args))
     ga = GeneticAlgorithm(
         [IndividualPlayer(), IndividualPlayer()], output_dir=tmp_path, render=False,
         seed=11, timeout=0.01, fps=1, speed=2.5, steps_per_frame=1, validation_games=1, difficulty=0,
@@ -675,27 +694,18 @@ def test_validation_success_latches_and_does_not_stop_training(tmp_path, monkeyp
     ga.epoch = lambda: None
 
     def successful_validation(elite, generation):
-        return {
-            "generation": generation,
-            "games": 20,
-            "wins": 19,
-            "losses": 1,
-            "ties": 0,
-            "win_rate": 0.95,
-            "shutouts": 18,
-            "shutout_rate": 0.9,
-            "win_rate_target": 0.95,
-            "shutout_rate_target": 0.9,
-            "reached": True,
-            "scenarios": [],
-        }
+        return ValidationResult(
+            generation=generation, games=20, wins=19, losses=1, ties=0, win_rate=0.95,
+            shutouts=18, shutout_rate=0.9, win_rate_target=0.95, shutout_rate_target=0.9,
+            reached=True, scenarios=[],
+        )
 
     monkeypatch.setattr(ga.validator, "evaluate", successful_validation)
     ga.start(runs=2)
 
     assert ga.generation == 1
     assert ga.validation_reached
-    assert ga.validation_status["reached"]
+    assert ga.validation_status.reached
 
 
 def test_headless_progress_callback_reports_completion():

@@ -7,7 +7,8 @@ import torch
 
 import src.game as game_module
 from src.components.colors import WEIGHT_NEGATIVE, WEIGHT_POSITIVE
-from src.game import _PongWindow
+from src.game import Game, _PongWindow, _display_progress
+from src.ga.player import IndividualPlayer
 
 
 def draw_panel(monkeypatch, activations):
@@ -93,3 +94,88 @@ def test_unavailable_source_node_connections_are_hidden(monkeypatch):
 
     assert len(lines) == 4
     assert [line[4][3] for line in lines] == [255, 64, 255, 0]
+
+
+def test_player_diagnostics_update_live_and_follow_displayed_player(monkeypatch):
+    class FakeText:
+        def __init__(self, text, *args, **kwargs):
+            self.text = text
+
+        def draw(self):
+            pass
+
+    monkeypatch.setattr(game_module.arcade, "Text", FakeText)
+    first = IndividualPlayer()
+    zone = SimpleNamespace(ai_player=first, cpu_moves=9)
+    window = SimpleNamespace(game=SimpleNamespace(play_width=400, get_display_zone=lambda: zone), _text_cache={})
+    first.scores.player, first.scores.cpu = 2, 1
+    first.scores.left_moves, first.scores.player_hits, first.scores.hit_streak = 3, 4, 2
+    first.current_hit_streak = 1
+    _PongWindow._draw_player_diagnostics(window, first)
+    assert "AI 2  CPU 1" in window._text_cache["player_diagnostics_1"].text
+    assert "left 3  right 0" in window._text_cache["player_diagnostics_2"].text
+    assert "AI 3" in window._text_cache["player_diagnostics_2"].text
+    assert "CPU 9" in window._text_cache["player_diagnostics_2"].text
+    assert "1 (best 2)" in window._text_cache["player_diagnostics_3"].text
+
+    second = IndividualPlayer()
+    second.scores.right_moves = 7
+    _PongWindow._draw_player_diagnostics(window, second)
+    assert "CPU n/a" in window._text_cache["player_diagnostics_2"].text
+    zone = SimpleNamespace(ai_player=second, cpu_moves=12)
+    _PongWindow._draw_player_diagnostics(window, second)
+    assert "left 0  right 7" in window._text_cache["player_diagnostics_2"].text
+    assert "AI 7" in window._text_cache["player_diagnostics_2"].text
+    assert "CPU 12" in window._text_cache["player_diagnostics_2"].text
+    assert "AI 0  CPU 0" in window._text_cache["player_diagnostics_1"].text
+
+
+def test_progress_tracks_gameplay_and_each_validation_scenario():
+    game = Game([IndividualPlayer()], timeout=10)
+    game.training_update_callback = Mock()
+    game.training_phase = "Generation gameplay"
+    game.time_running = 5
+    assert _display_progress(game) == ("Generation gameplay", 0.5)
+    game.time_running = 11
+    assert _display_progress(game) == ("Generation gameplay", 1.0)
+    game.training_phase = "Fitness and checkpoints"
+    assert _display_progress(game) == ("Fitness and checkpoints", None)
+    game.configure_epoch([IndividualPlayer()], timeout=4, phase="Elite validation",
+                         validation_scenario=1, validation_count=2)
+    assert _display_progress(game) == ("Validation 1/2", 0.0)
+    game.time_running = 2
+    assert _display_progress(game) == ("Validation 1/2", 0.5)
+    game.configure_epoch([IndividualPlayer()], timeout=8, phase="Elite validation",
+                         validation_scenario=2, validation_count=2)
+    assert _display_progress(game) == ("Validation 2/2", 0.0)
+    game.training_phase = "Selection"
+    assert _display_progress(game) == ("Selection", None)
+
+
+def test_progress_handles_unlimited_playback():
+    game = Game([IndividualPlayer()], timeout=-1)
+    assert _display_progress(game) == ("Gameplay (unlimited)", None)
+
+
+def test_progress_bar_uses_clamped_fraction_and_reuses_text(monkeypatch):
+    class FakeText:
+        def __init__(self, text, *args, **kwargs):
+            self.text = text
+
+        def draw(self):
+            pass
+
+    text = Mock(side_effect=FakeText)
+    rectangles = Mock()
+    monkeypatch.setattr(game_module.arcade, "Text", text)
+    monkeypatch.setattr(game_module.arcade, "draw_lrbt_rectangle_filled", rectangles)
+    game = Game([IndividualPlayer()], width=400, timeout=10)
+    game.time_running = 5
+    window = SimpleNamespace(game=game, _text_cache={})
+    _PongWindow._draw_progress(window)
+    assert window._text_cache["player_dashboard_progress"].text == "Gameplay: 50%"
+    assert rectangles.call_args_list[1].args[:4] == (416, 416 + (game.panel_width - 32) / 2, 12, 22)
+    game.time_running = 12
+    _PongWindow._draw_progress(window)
+    assert text.call_count == 1
+    assert window._text_cache["player_dashboard_progress"].text == "Gameplay: 100%"

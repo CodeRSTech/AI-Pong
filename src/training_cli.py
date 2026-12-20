@@ -10,6 +10,8 @@ import torch
 
 from src.ga import GeneticAlgorithm
 from src.ga.player import FITNESS_VARIANTS, IndividualPlayer
+from src.ga.player_state import FitnessVariant
+from src.timing import valid_timing
 from src.utils import logger
 from src.variables import VARIABLES, validate_difficulty
 
@@ -34,10 +36,10 @@ def add_training_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--validation-games", type=int, default=2,
                         help="fresh randomized elite-validation games per generation (default: 2)")
     parser.add_argument("--no-verbose-logs", action="store_false", dest="verbose_logging",
-                        help="disable per-individual and GA lineage artifacts")
+                        help="disable per-individual and selection/lineage artifacts")
     parser.add_argument("--difficulty", type=float, default=VARIABLES["DIFFICULTY"],
                         help="serve difficulty from 0 (easiest) to 10 (default: 7.5)")
-    parser.add_argument("--fitness", choices=FITNESS_VARIANTS, default="score-priority",
+    parser.add_argument("--fitness", choices=FITNESS_VARIANTS, default=FitnessVariant.SCORE_PRIORITY.value,
                         help="fitness function: score-priority (default) or legacy")
 
 
@@ -48,15 +50,7 @@ def validate_arguments(parser: argparse.ArgumentParser, args: argparse.Namespace
         parser.error("--generations must be at least 1")
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("--timeout must be finite and positive")
-    if (
-        not math.isfinite(args.fps)
-        or not math.isfinite(args.speed)
-        or args.fps <= 0
-        or args.speed <= 0
-        or not math.isfinite(args.fps * args.speed)
-        or args.steps_per_frame < 1
-        or not math.isfinite(args.fps * args.speed * args.steps_per_frame)
-    ):
+    if not valid_timing(args.fps, args.speed, args.steps_per_frame):
         parser.error("--fps and --speed must be positive and their product finite")
     if args.torch_threads < 1:
         parser.error("--torch-threads must be at least 1")

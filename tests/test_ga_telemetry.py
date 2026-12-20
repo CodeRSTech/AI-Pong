@@ -8,6 +8,7 @@ import pytest
 import torch
 
 from src.ga import GeneticAlgorithm
+from src.ga.ga_core.rendered import RenderedPhase
 from src.ga.player import IndividualPlayer
 from src.game import Game
 from src.training_cli import seed_everything
@@ -27,7 +28,7 @@ def run_generations(tmp_path, monkeypatch, render, verbose, variant):
     if render:
         def drive_window(game):
             for _ in range(300):
-                if ga._rendered_phase == "complete":
+                if ga._rendered.phase == RenderedPhase.COMPLETE:
                     return
                 game.training_update_callback(0.05)
             pytest.fail("Rendered lifecycle did not complete")
@@ -60,8 +61,21 @@ def test_individuals_lineage_and_rng_parity(tmp_path, monkeypatch, render, varia
         rows = list(reader)
     audits = [json.loads(line) for line in (ga.run_dir / "ga_lineage.jsonl")
               .read_text(encoding="utf-8").splitlines()]
+    details = [json.loads(line) for line in (ga.run_dir / "selection_details.jsonl")
+               .read_text(encoding="utf-8").splitlines()]
+    scenarios = [json.loads(line) for line in (ga.run_dir / "validation_scenarios.jsonl")
+                 .read_text(encoding="utf-8").splitlines()]
     assert len(rows) == 20
     assert len(audits) == 2
+    assert len(details) == 2
+    assert [entry["generation"] for entry in scenarios] == [0, 1]
+    for entry in scenarios:
+        assert len(entry["scenarios"]) == 1
+        scenario = entry["scenarios"][0]
+        assert scenario["total_moves"] == scenario["left_moves"] + scenario["right_moves"]
+        assert 0 <= scenario["cpu_moves"] <= scenario["physical_steps"]
+        assert 0 <= scenario["total_moves"] <= scenario["physical_steps"]
+        assert 0 < scenario["normal_ticks"] <= scenario["physical_steps"]
     calibration_path = ga.run_dir / "fitness_calibration.jsonl"
     if variant == "score-priority":
         calibration = [json.loads(line) for line in calibration_path.read_text(encoding="utf-8").splitlines()]
@@ -85,6 +99,18 @@ def test_individuals_lineage_and_rng_parity(tmp_path, monkeypatch, render, varia
     for generation, audit in enumerate(audits):
         assert set(audit) == audit_fields
         population = [row for row in rows if int(row["generation"]) == generation]
+        detail = details[generation]
+        assert set(detail["evaluated"]) == {row["uid"] for row in population}
+        assert detail["summary"]["stationary_count"] == sum(int(row["total_moves"]) == 0 for row in population)
+        assert detail["summary"]["fresh_created"] == len(audit["post_repopulate_fresh_uids"])
+        assert detail["summary"]["fresh_retained"] == audit["next_gen_origin_counts"]["fresh_random"]
+        next_ids = {entry["uid"] for entry in detail["next_population"]}
+        for uid, entry in detail["evaluated"].items():
+            assert entry["selected"] == (entry["selection_draw"] < entry["selection_probability"])
+            assert entry["retained"] == (uid in next_ids)
+            assert set(entry["retained_elite_copy_uids"]) == set(entry["elite_copy_uids"]) & next_ids
+        assert all(item["stage"] in ("selection", "repopulation", "offspring_replacement")
+                   for item in detail["removed"])
         assert [int(row["rank"]) for row in population] == list(range(10))
         assert audit["render"] is render
         assert audit["fitness_variant"] == variant
@@ -156,6 +182,9 @@ def test_individuals_lineage_and_rng_parity(tmp_path, monkeypatch, render, varia
     other, other_weights, py2, np2, torch2 = run_generations(tmp_path, monkeypatch, render, False, variant)
     assert not (other.run_dir / "individuals.csv").exists()
     assert not (other.run_dir / "ga_lineage.jsonl").exists()
+    assert not (other.run_dir / "selection_details.jsonl").exists()
+    assert [json.loads(line) for line in (other.run_dir / "validation_scenarios.jsonl")
+            .read_text(encoding="utf-8").splitlines()] == scenarios
     assert (other.run_dir / "fitness_calibration.jsonl").is_file() == (variant == "score-priority")
     assert json.loads((other.run_dir / "settings.json").read_text())["verbose_logging"] is False
     assert python_state == py2
@@ -189,11 +218,11 @@ def test_fresh_individuals_dropped_by_offspring_are_audited(tmp_path, monkeypatc
 
 def test_fitness_decomposition_matches_display_for_negative_gap():
     player = IndividualPlayer()
-    player.scores.update({"Player": 2, "CPU": 10})
+    player.scores.player, player.scores.cpu = 2, 10
     fitness = player.calculate_fitness("score-priority")
     parts = player.fitness_decomposition
-    assert parts["gap_score"] == -8
-    assert fitness == pytest.approx(sum(parts[key] for key in (
+    assert parts.gap_score == -8
+    assert fitness == pytest.approx(sum(getattr(parts, key) for key in (
         "gap_score", "cpu_preference", "hits_score", "hits_streak_score", "move_bonus",
     )))
     assert f"{fitness:.8f}" in player.get_scores()
@@ -213,18 +242,18 @@ def test_cpu_movement_calibration_uses_five_generations_and_freezes(tmp_path):
         ga._capture_gameplay(SimpleNamespace(zones=zones, normal_ticks=100, time_running=1))
 
     capture(0, (0, 0))
-    assert ga._movement_calibration["cpu_moves_per_physical_step"] == 0
+    assert ga._movement_calibration.cpu_moves_per_physical_step == 0
     for generation in range(1, 5):
         capture(generation, (50, 100))
     calibration = ga._movement_calibration
-    assert calibration["sampled_generations"] == 5
-    assert calibration["sampled_zones"] == 10
-    assert calibration["frozen"]
-    assert calibration["cpu_moves_per_physical_step"] == pytest.approx(0.4)
+    assert calibration.sampled_generations == 5
+    assert calibration.sampled_zones == 10
+    assert calibration.frozen
+    assert calibration.cpu_moves_per_physical_step == pytest.approx(0.4)
     assert [player.movement_physical_steps for player in players] == [100, 200]
     capture(5, (100, 200))
-    assert ga._movement_calibration["cpu_moves_per_physical_step"] == pytest.approx(0.4)
-    assert ga._movement_calibration["sampled_generations"] == 5
+    assert ga._movement_calibration.cpu_moves_per_physical_step == pytest.approx(0.4)
+    assert ga._movement_calibration.sampled_generations == 5
 
 
 def test_cpu_movement_counts_only_actual_position_changes():

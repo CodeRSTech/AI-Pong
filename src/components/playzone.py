@@ -8,8 +8,9 @@ converts to y-up in draw calls of each entity.
 
 from typing import Callable
 
-from src.utils.functions import skew_ball_direction, create_paddle, create_ball
+from src.components.physics import skew_ball_direction, create_paddle, create_ball
 from src.components.colors import CPU_ACCENT, PLAYER_ACCENT
+from src.components.events import SoundEvent
 from src.components.serves import ServeGeometry, is_serve_reachable, sample_serve
 from src.variables import VARIABLES, validate_paddle_width
 
@@ -116,21 +117,21 @@ class PlayZone:
         # Wall collisions (left/right): bounce horizontally
         if ball.right > zone.WIDTH or ball.left < 0:
             ball.flip_x()
-            self._emit_sound_event("wall")
+            self._emit_sound_event(SoundEvent.WALL.value)
             # nudging to avoid sticking to the wall
             ball.update_variables()
 
         # Bottom border crossed, player paddle missed: CPU +1
         if ball.bottom > zone.HEIGHT:
-            zone.ai_player.scores['CPU'] += 1
-            self._emit_sound_event("score")
+            zone.ai_player.scores.cpu += 1
+            self._emit_sound_event(SoundEvent.SCORE.value)
             zone.respawn_ball(ball)
             zone.ai_player.reset_winning_streak()
 
         # Top border crossed, CPU paddle missed: Player +1
         elif ball.top < 0:
-            zone.ai_player.scores['Player'] += 1
-            self._emit_sound_event("score")
+            zone.ai_player.scores.player += 1
+            self._emit_sound_event(SoundEvent.SCORE.value)
             zone.respawn_ball(ball)
             zone.ai_player.add_win_to_streak()
 
@@ -174,11 +175,11 @@ class PlayZone:
             ball.pos_y = paddle.bottom + ball.height / 2
         else:
             ball.pos_y = paddle.top - ball.height / 2
-        self._emit_sound_event("paddle")
+        self._emit_sound_event(SoundEvent.PADDLE.value)
         if player_is_cpu:
-            ai_player.scores['CPU Hits'] += 1
+            ai_player.scores.cpu_hits += 1
         else:
-            ai_player.scores['Player Hits'] += 1
+            ai_player.scores.player_hits += 1
             ai_player.add_hit_to_streak()
 
     def _emit_sound_event(self, event: str) -> None:

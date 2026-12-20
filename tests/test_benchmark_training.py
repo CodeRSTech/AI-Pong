@@ -55,7 +55,10 @@ def test_fixed_suite_repeats_and_records_complete_results(training_run, tmp_path
         assert float(row["win_rate"]) == pytest.approx(int(row["wins"]) / 3)
         assert entry["checkpoint_sha256"] == row["checkpoint_sha256"]
         initial_states.append([
-            {key: value for key, value in game.items() if key not in ("player_score", "cpu_score", "win", "shutout")}
+            {key: value for key, value in game.items() if key not in (
+                "player_score", "cpu_score", "win", "shutout", "left_moves", "right_moves",
+                "total_moves", "cpu_moves", "normal_ticks", "physical_steps",
+            )}
             for game in games
         ])
     assert initial_states[0] == initial_states[1]
@@ -202,6 +205,19 @@ def test_rendered_prefix_requires_opt_in_and_reports_completed_generations(train
     assert "unverified" in provenance["source_completion"]
     assert "--rendered-prefix" in provenance["benchmark_argv"]
     assert "Fully validated generations evaluated: 2" in (output / "summary.txt").read_text()
+
+
+def test_rendered_prefix_accepts_scenarios_without_movement_telemetry(training_run):
+    """Historical validation records remain valid without newly added fields."""
+    make_rendered(training_run, None)
+    path = training_run / "validation_scenarios.jsonl"
+    entries = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    for entry in entries:
+        for scenario in entry["scenarios"]:
+            for key in ("left_moves", "right_moves", "total_moves", "cpu_moves", "normal_ticks", "physical_steps"):
+                del scenario[key]
+    path.write_text("".join(json.dumps(entry) + "\n" for entry in entries), encoding="utf-8")
+    validate_run(training_run, rendered_prefix=True)
 
 
 def test_rendered_prefix_excludes_last_unvalidated_checkpoint(training_run, tmp_path):

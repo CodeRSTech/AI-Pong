@@ -1,7 +1,9 @@
 import pytest
 from types import SimpleNamespace
+from unittest.mock import Mock, call
 
 from src.components import Ball, Vec2
+from src.components import drawing
 from src.components.rectangle import Rectangle
 from src.utils.functions import skew_ball_direction, squash
 
@@ -16,6 +18,26 @@ def test_rectangle_collision():
     a = Rectangle(0, 0, 10, 10)
     assert a.collide_rect(Rectangle(5, 5, 10, 10))
     assert not a.collide_rect(Rectangle(20, 20, 5, 5))
+
+
+def test_entity_rendering_flips_y_without_changing_simulation_geometry(monkeypatch):
+    """Entity drawing uses y-up coordinates while retaining y-down state."""
+    polygon = Mock()
+    circles = Mock()
+    monkeypatch.setattr(drawing.arcade, "draw_polygon_filled", polygon)
+    monkeypatch.setattr(drawing.arcade, "draw_polygon_outline", Mock())
+    monkeypatch.setattr(drawing.arcade, "draw_circle_filled", circles)
+    monkeypatch.setattr(drawing.arcade, "draw_circle_outline", Mock())
+    rectangle = Rectangle(10, 20, 30, 40)
+    ball = Ball(10, 20, 10, 10)
+
+    rectangle.render_to(100)
+    ball.render_to(100)
+
+    polygon.assert_called_once_with([(10, 80), (40, 80), (40, 40), (10, 40)], rectangle.color)
+    assert circles.call_args_list == [call(15, 75, 5, (245, 249, 255))]
+    assert rectangle.center == (25, 40)
+    assert ball.center == (15, 25)
 
 
 def test_ball_flip_and_motion():

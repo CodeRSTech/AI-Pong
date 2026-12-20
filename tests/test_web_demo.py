@@ -149,7 +149,7 @@ def snapshot(zone):
                  "vx": zone.ball.speed.x, "vy": zone.ball.speed.y, "width": 12, "height": 12},
         "ai": {"x": zone.ai_paddle.pos_x, "y": zone.ai_paddle.pos_y, "width": 80, "height": 10},
         "cpu": {"x": zone.cpu_paddle.pos_x, "y": zone.cpu_paddle.pos_y, "width": 80, "height": 10},
-        "scores": {"ai": zone.ai_player.scores["Player"], "cpu": zone.ai_player.scores["CPU"]},
+        "scores": {"ai": zone.ai_player.scores.player, "cpu": zone.ai_player.scores.cpu},
     }
 
 

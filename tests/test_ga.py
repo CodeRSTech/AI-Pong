@@ -7,6 +7,7 @@ import pytest
 from src.ga import GeneticAlgorithm
 from src.ga.network import BatchedPopulationBrain
 from src.ga.player import IndividualPlayer
+from src.ga.validation_state import ValidationResult
 from src.utils.functions import crossover_neuron_masks, two_point_crossover
 
 
@@ -141,26 +142,17 @@ def test_offspring_replace_survivors_without_growing_population():
 
 def test_generation_metrics_and_checkpoints_are_saved(tmp_path):
     population = [IndividualPlayer(), IndividualPlayer()]
-    population[0].scores.update({"Player": 2, "Player Hits": 3})
-    population[1].scores.update({"CPU": 1, "CPU Hits": 2})
+    population[0].scores.player, population[0].scores.player_hits = 2, 3
+    population[1].scores.cpu, population[1].scores.cpu_hits = 1, 2
     ga = GeneticAlgorithm(population, output_dir=tmp_path, render=False, timeout=1)
-    ga.validator.evaluate = lambda elite, generation: {
-        "generation": generation,
-        "games": 20,
-        "wins": 19,
-        "losses": 1,
-        "ties": 0,
-        "win_rate": 0.95,
-        "shutouts": 18,
-        "shutout_rate": 0.9,
-        "win_rate_target": 0.95,
-        "shutout_rate_target": 0.9,
-        "reached": True,
-        "scenarios": [],
-    }
+    ga.validator.evaluate = lambda elite, generation: ValidationResult(
+        generation=generation, games=20, wins=19, losses=1, ties=0, win_rate=0.95,
+        shutouts=18, shutout_rate=0.9, win_rate_target=0.95, shutout_rate_target=0.9,
+        reached=True, scenarios=[],
+    )
 
     ga.generation = 4
-    ga.calculate_fitness()
+    ga._calculate_fitness()
 
     with (ga.run_dir / "metrics.csv").open(newline="", encoding="utf-8") as metrics_file:
         rows = list(csv.DictReader(metrics_file))
@@ -195,10 +187,13 @@ def test_start_writes_reproducibility_settings(tmp_path):
     assert settings["steps_per_frame"] == 4
 
 
-def test_fitness_errors_are_not_silently_ignored(tmp_path):
+def test_fitness_errors_are_not_silently_ignored(tmp_path, monkeypatch):
     player = IndividualPlayer()
-    del player.scores["Player"]
+    def fail(_variant):
+        raise ValueError("fitness failed")
+
+    monkeypatch.setattr(player, "calculate_fitness", fail)
     ga = GeneticAlgorithm([player, IndividualPlayer()], output_dir=tmp_path, render=False, timeout=1)
 
-    with pytest.raises(KeyError, match="Player"):
-        ga.calculate_fitness()
+    with pytest.raises(ValueError, match="fitness failed"):
+        ga._calculate_fitness()

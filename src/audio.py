@@ -5,14 +5,16 @@ from time import monotonic
 from pyglet.media import Player
 from pyglet.media.synthesis import LinearDecayEnvelope, Sine
 
+from src.components.events import SoundEvent
+
 
 class SoundEffects:
     """Play short, rate-limited synthesized tones without audio asset files."""
 
     _effects = {
-        "wall": (520, 0.045, 0.07, 0.055),
-        "paddle": (760, 0.065, 0.10, 0.055),
-        "score": (360, 0.14, 0.16, 0.18),
+        SoundEvent.WALL.value: (520, 0.045, 0.07, 0.055),
+        SoundEvent.PADDLE.value: (760, 0.065, 0.10, 0.055),
+        SoundEvent.SCORE.value: (360, 0.14, 0.16, 0.18),
     }
 
     def __init__(self):

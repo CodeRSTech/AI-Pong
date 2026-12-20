@@ -8,8 +8,8 @@ DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 class NeuralNet(nn.Module):
     """
-        Small fully-connected neural network for GA players.
-        """
+    Small fully-connected neural network for GA players.
+    """
 
     def __init__(self):
         super().__init__()
@@ -23,8 +23,8 @@ class NeuralNet(nn.Module):
 
     def add_layer(self, size, output_size, activation="relu"):
         """
-            Dynamically add a fully-connected layer.
-            """
+        Dynamically add a fully-connected layer.
+        """
         linear = nn.Linear(size, output_size)
 
         if activation == "relu":
@@ -42,8 +42,8 @@ class NeuralNet(nn.Module):
 
     def _params_device(self) -> torch.device:
         """
-            Detect the device of this module's parameters; default to CPU if uninitialized.
-            """
+        Detect the device of this module's parameters; default to CPU if uninitialized.
+        """
         try:
             first_param = next(self.parameters())
             return first_param.device
@@ -52,8 +52,8 @@ class NeuralNet(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-            Forward pass.
-            """
+        Forward pass.
+        """
         for layer in self.layers:
             x = layer(x)
         return x

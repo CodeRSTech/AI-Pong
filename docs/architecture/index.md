@@ -15,7 +15,7 @@ players. It is organized by concern:
 ## Evolution loop
 
 `src.main` creates an initial population of `IndividualPlayer` instances and
-passes it to `GeneticAlgorithm` in `src/ga/ga_core.py`. Each individual owns a
+passes it to `GeneticAlgorithm` in `src/ga/ga_core/algorithm.py`. Each individual owns a
 neural network and one `PlayZone`. Every generation:
 
 1. The population plays for the configured generation duration; each player is
@@ -30,6 +30,24 @@ the window can continue drawing and processing close events. Closing it
 cancels an in-progress validation and prevents another generation from
 starting. Headless training runs the same simulation synchronously without a
 window.
+
+The `src.ga.ga_core` package separates the training facade from rendered
+lifecycle, evolution, telemetry, and artifact-writing responsibilities.
+`GeneticAlgorithm` remains importable from both `src.ga` and
+`src.ga.ga_core`. Crossover helpers live in `src.ga.crossover`; their former
+`src.utils.functions` imports remain available.
+
+## Python state migration
+
+Player scores and fitness details and validation results now use typed records
+rather than dictionaries. For example, use `player.scores.player` instead of
+`player.scores["Player"]`, and `result.win_rate` or
+`result.scenarios[0].player_score` for validation results. Fitness records
+are available after fitness is calculated. Use `as_dict()` on these records
+when the existing serialized field names are needed. Stored run artifacts,
+weight checkpoints, and version-one population snapshot records retain their
+existing formats; loading a population snapshot returns typed player state.
+Population snapshots are not a training-resume feature.
 
 ???+ tip "Population size and duration"
    The default population is 200. Training continues until interrupted unless

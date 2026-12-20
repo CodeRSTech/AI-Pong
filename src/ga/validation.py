@@ -2,32 +2,20 @@
 
 import random
 from copy import deepcopy
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 
 import numpy as np
 import torch
 
 from src.ga.player import IndividualPlayer
+from src.ga.validation_state import ScenarioResult, ValidationResult, ValidationScenario
 from src.components.playzone import PlayZone
 from src.components.serves import ServeGeometry, sample_serve, spawn_bounds
+from src.training_phase import TrainingPhase
+from src.timing import simulation_delta
 from src.utils import logger
-from src.utils.functions import BALL_HEIGHT, BALL_WIDTH, PADDLE_HEIGHT
+from src.components.physics import BALL_HEIGHT, BALL_WIDTH, PADDLE_HEIGHT
 from src.variables import VARIABLES, validate_paddle_width
-
-
-@dataclass(frozen=True)
-class ValidationScenario:
-    """Reproducible initial ball and paddle state for one validation game."""
-    seed: int
-    duration: float
-    paddle_width: float
-    ball_x: float
-    ball_y: float
-    ball_vertical_direction: int
-    ai_paddle_x: float
-    cpu_paddle_x: float
-    ball_vx: float
-    ball_vy: float
 
 
 class EliteValidator:
@@ -119,31 +107,31 @@ class EliteValidator:
         zone.reset_serve_counters()
         zone.record_serve(zone.ball)
 
-    def aggregate(self, generation: int, results: list[dict]) -> dict:
+    def aggregate(self, generation: int, results: list[ScenarioResult]) -> ValidationResult:
         """Summarize per-scenario outcomes identically for every validation mode."""
-        wins = sum(result["win"] for result in results)
-        shutouts = sum(result["shutout"] for result in results)
+        wins = sum(result.win for result in results)
+        shutouts = sum(result.shutout for result in results)
         win_rate = wins / self.games
         shutout_rate = shutouts / self.games
-        return {
-            "generation": generation,
-            "games": self.games,
-            "wins": wins,
-            "losses": sum(result["player_score"] < result["cpu_score"] for result in results),
-            "ties": sum(result["player_score"] == result["cpu_score"] for result in results),
-            "win_rate": win_rate,
-            "shutouts": shutouts,
-            "shutout_rate": shutout_rate,
-            "win_rate_target": self.win_rate_target,
-            "shutout_rate_target": self.shutout_rate_target,
-            "reached": win_rate >= self.win_rate_target and shutout_rate >= self.shutout_rate_target,
-            "scenarios": results,
-        }
+        return ValidationResult(
+            generation=generation,
+            games=self.games,
+            wins=wins,
+            losses=sum(result.player_score < result.cpu_score for result in results),
+            ties=sum(result.player_score == result.cpu_score for result in results),
+            win_rate=win_rate,
+            shutouts=shutouts,
+            shutout_rate=shutout_rate,
+            win_rate_target=self.win_rate_target,
+            shutout_rate_target=self.shutout_rate_target,
+            reached=win_rate >= self.win_rate_target and shutout_rate >= self.shutout_rate_target,
+            scenarios=results,
+        )
 
-    def evaluate(self, elite: IndividualPlayer, generation: int) -> dict:
+    def evaluate(self, elite: IndividualPlayer, generation: int) -> ValidationResult:
         """Run the shared scenario suite to completion for headless callers."""
         run = self.start(elite, generation)
-        step_delta = 1.0 / (self.fps * self.speed * self.steps_per_frame)
+        step_delta = simulation_delta(self.fps, self.speed, self.steps_per_frame)
         try:
             while not run.is_complete:
                 run.run_headless_scenario(step_delta)
@@ -156,10 +144,11 @@ class EliteValidationRun:
     """Advance elite scenarios incrementally while isolating training RNG streams."""
 
     def __init__(self, validator: EliteValidator, elite: IndividualPlayer, generation: int, game=None):
+        """Initialize an isolated validation suite and start its first scenario."""
         self.validator = validator
         self.generation = generation
         self.scenarios = validator.scenarios_for(generation)
-        self.results = []
+        self.results: list[ScenarioResult] = []
         self.scenario_index = -1
         self.player = None
         self.game = game
@@ -191,7 +180,8 @@ class EliteValidationRun:
         return self.scenario_index >= len(self.scenarios)
 
     @property
-    def result(self) -> dict:
+    def result(self) -> ValidationResult:
+        """Return the aggregate outcome after every scenario has completed."""
         if not self.is_complete:
             raise RuntimeError("Validation results are unavailable before the suite completes.")
         return self.validator.aggregate(self.generation, self.results)
@@ -231,7 +221,7 @@ class EliteValidationRun:
                 [self.player],
                 timeout=scenario.duration,
                 paddle_width=scenario.paddle_width,
-                phase="Elite validation",
+                phase=TrainingPhase.VALIDATION.value,
                 generation=self.generation,
                 validation_scenario=self.scenario_index + 1,
                 validation_count=self.validator.games,
@@ -265,15 +255,23 @@ class EliteValidationRun:
         self._complete_scenario()
 
     def _complete_scenario(self) -> None:
+        """Record the finished scenario and advance or close the suite."""
         scenario = self.scenarios[self.scenario_index]
         scores = self.player.scores
-        self.results.append({
+        zone = self.game.zones[0]
+        self.results.append(ScenarioResult(
             **asdict(scenario),
-            "player_score": scores["Player"],
-            "cpu_score": scores["CPU"],
-            "win": scores["Player"] > scores["CPU"],
-            "shutout": scores["CPU"] == 0,
-        })
+            player_score=scores.player,
+            cpu_score=scores.cpu,
+            win=scores.player > scores.cpu,
+            shutout=scores.cpu == 0,
+            left_moves=scores.left_moves,
+            right_moves=scores.right_moves,
+            total_moves=scores.left_moves + scores.right_moves,
+            cpu_moves=zone.cpu_moves,
+            normal_ticks=self.game.normal_ticks,
+            physical_steps=zone.physical_steps,
+        ))
         logger.info(
             "Validation progress: {}/{} scenarios complete.",
             len(self.results),

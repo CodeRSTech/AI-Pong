@@ -29,5 +29,6 @@ and is not shown.
 The offspring are reset and mutated. Each network parameter independently
 has a 0.1 probability of receiving Gaussian noise scaled by 0.2. Offspring
 replace the tail of the selected pool, and the GA restores the configured
-population size. These rates are implementation constants in
-`src/ga/ga_core.py` and `src/ga/network.py`, not training CLI options.
+population size. Selection and crossover rates are defined in
+`src/ga/ga_core/algorithm.py`; GA mutation settings are in
+`src/ga/ga_core/constants.py`. They are not training CLI options.

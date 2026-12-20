@@ -8,7 +8,8 @@ from numbers import Integral
 
 import numpy as np
 from src.ga.network import NeuralNet
-from src.utils.functions import squash
+from src.ga.player_state import FitnessDecomposition, FitnessScores, FitnessVariant, PlayerOrigin, PlayerScores
+from src.utils.math_helpers import squash
 
 
 OBSERVATION_LABELS = (
@@ -21,7 +22,7 @@ OBSERVATION_LABELS = (
     "Ball Vy",
 )
 ACTION_LABELS = ("Left", "Stay", "Right")
-FITNESS_VARIANTS = ("legacy", "score-priority")
+FITNESS_VARIANTS = tuple(variant.value for variant in FitnessVariant)
 
 
 def effective_action(move_left: bool, stay: bool, move_right: bool) -> int:
@@ -37,8 +38,9 @@ class IndividualPlayer:
     """
 
     def __init__(self):
+        """Create a player with a new network and reset statistics."""
         self.uid = None
-        self.origin = "initial"
+        self.origin = PlayerOrigin.INITIAL.value
         self.source_uid = None
         self.parent_1_uid = None
         self.parent_2_uid = None
@@ -56,6 +58,7 @@ class IndividualPlayer:
         self.reset_defaults()
 
     def create_neural_net(self):
+        """Create the current three-action neural network."""
         self.neural_net = NeuralNet()
         self.neural_net.add_layer(7, 10, activation='tanh')  # coarse intercept features
         self.neural_net.add_layer(10, 8, activation='relu')  # fine adjustment / gating
@@ -63,6 +66,7 @@ class IndividualPlayer:
 
     @staticmethod
     def look(zone) -> np.ndarray:
+        """Return the seven observations for the current zone."""
         inputs = np.empty(7)
         IndividualPlayer.look_into(zone, inputs)
         return inputs
@@ -126,7 +130,7 @@ class IndividualPlayer:
                 pass
             else:
                 player_paddle.pos_x = new_pos
-                self.scores['Left Moves'] += 1
+                self.scores.left_moves += 1
 
         elif intended_dir == 1:
             new_pos = min(max_x, player_paddle.pos_x + move_distance)
@@ -135,21 +139,21 @@ class IndividualPlayer:
                 pass
             else:
                 player_paddle.pos_x = new_pos
-                self.scores['Right Moves'] += 1
+                self.scores.right_moves += 1
         return True
 
     def add_hit_to_streak(self) -> None:
         """Update the streak counter."""
         self.current_hit_streak += 1
-        self.scores['Hit Streak'] = max(self.max_hit_streak, self.current_hit_streak)
+        self.scores.hit_streak = max(self.max_hit_streak, self.current_hit_streak)
 
     # NEW! Winning streak. Counts the number of consecutive wins.
     def add_win_to_streak(self) -> None:
         """Update the streak counter."""
         self.current_win_streak += 1
-        self.scores['Winning Streak'] = max(self.max_win_streak, self.current_win_streak)
+        self.scores.winning_streak = max(self.max_win_streak, self.current_win_streak)
 
-    def calculate_fitness(self, variant: str = "score-priority") -> float:
+    def calculate_fitness(self, variant: str = FitnessVariant.SCORE_PRIORITY.value) -> float:
         """Calculate fitness using the requested variant.
 
         Args:
@@ -164,65 +168,74 @@ class IndividualPlayer:
         if variant not in FITNESS_VARIANTS:
             raise ValueError(f"Unknown fitness variant {variant!r}; choose from {FITNESS_VARIANTS}.")
         self.fitness_variant = variant
-        if variant == "legacy":
+        if variant == FitnessVariant.LEGACY:
             return self._calculate_legacy_fitness()
         return self._calculate_score_priority_fitness()
 
     def _calculate_legacy_fitness(self) -> float:
         """Retain the original weighted, score-ratio-multiplied fitness."""
         score = self.scores
-        player_score, cpu_score = score["Player"], score["CPU"]
-        left, right = score["Left Moves"], score["Right Moves"]
+        player_score, cpu_score = score.player, score.cpu
+        left, right = score.left_moves, score.right_moves
         moves = left + right
         moves_ratio = min(left, right) / max(left, right) if left > 0 and right > 0 else 0.0
-        hits = score["Player Hits"]
+        hits = score.player_hits
         score_ratio = player_score / (cpu_score + 1)
         ratio_multiplier = (score_ratio + 1) ** 2
         victory_multiplier = 1.0 + player_score / 100.0 if player_score > 1 and cpu_score == 0 else 1.0
         gap_score = (player_score - cpu_score) * 17
         move_bonus = squash(moves, 1000) * 2 ** (2 * moves_ratio)
-        hits_score = hits * (hits / (score["CPU Hits"] + 1)) * 2
-        hit_streak_score = score["Hit Streak"] * 2.5
-        win_streak_score = squash(score["Winning Streak"], 5)
+        hits_score = hits * (hits / (score.cpu_hits + 1)) * 2
+        hit_streak_score = score.hit_streak * 2.5
+        win_streak_score = squash(score.winning_streak, 5)
         subtotal = gap_score + move_bonus + hits_score + hit_streak_score + win_streak_score
         fitness = subtotal * ratio_multiplier * victory_multiplier
-        self.scores["fitness"] = fitness
-        self.fit_scores = {
-            "Gap": gap_score, "Move-bonus": move_bonus, "Hits": hits_score,
-            "Hits-streak": hit_streak_score, "Winning-streak": win_streak_score,
-            "Score Ratio": score_ratio, "Total Moves": moves, "Move Ratio": moves_ratio,
-            "Fitness": int(fitness),
-        }
-        self.fitness_decomposition = {
-            "gap_score": gap_score, "move_bonus": move_bonus, "hits_score": hits_score,
-            "hits_streak_score": hit_streak_score, "winning_streak_score": win_streak_score,
-            "pre_multiplier_sum": subtotal, "score_ratio_multiplier": ratio_multiplier,
-            "victory_bonus_multiplier": victory_multiplier, "fitness": fitness,
-            "move_bonus_share": move_bonus / max(abs(subtotal), 1e-9),
-            "had_negative_pre_multiplier": subtotal < 0,
-        }
+        self.scores.fitness = fitness
+        self.fit_scores = FitnessScores(
+            gap=gap_score, move_bonus=move_bonus, hits=hits_score,
+            hits_streak=hit_streak_score, winning_streak=win_streak_score,
+            score_ratio=score_ratio, total_moves=moves, move_ratio=moves_ratio,
+            fitness=int(fitness),
+        )
+        self.fitness_decomposition = FitnessDecomposition(
+            gap_score=gap_score, move_bonus=move_bonus, hits_score=hits_score,
+            hits_streak_score=hit_streak_score, winning_streak_score=win_streak_score,
+            pre_multiplier_sum=subtotal, score_ratio_multiplier=ratio_multiplier,
+            victory_bonus_multiplier=victory_multiplier, fitness=fitness,
+            move_bonus_share=move_bonus / max(abs(subtotal), 1e-9),
+            had_negative_pre_multiplier=subtotal < 0,
+        )
         return fitness
 
     def _calculate_score_priority_fitness(self) -> float:
         """Rank gap, CPU points, then bounded returns and CPU-calibrated movement."""
         score = self.scores
-        count_keys = ("Player", "CPU", "Left Moves", "Right Moves", "Player Hits", "CPU Hits",
-                      "Hit Streak", "Winning Streak")
-        for key in count_keys:
-            if (isinstance(score[key], bool) or not isinstance(score[key], Integral)
-                    or not 0 <= score[key] <= 2**31 - 1):
+        counts = (
+            ("Player", score.player), ("CPU", score.cpu),
+            ("Left Moves", score.left_moves), ("Right Moves", score.right_moves),
+            ("Player Hits", score.player_hits), ("CPU Hits", score.cpu_hits),
+            ("Hit Streak", score.hit_streak), ("Winning Streak", score.winning_streak),
+        )
+        for key, value in counts:
+            if (isinstance(value, bool) or not isinstance(value, Integral)
+                    or not 0 <= value <= 2**31 - 1):
                 raise ValueError(f"{key} must be a nonnegative integer no greater than 2**31 - 1.")
-        score = {key: int(score[key]) for key in count_keys}
+        score = PlayerScores(
+            player=int(score.player), cpu=int(score.cpu),
+            left_moves=int(score.left_moves), right_moves=int(score.right_moves),
+            player_hits=int(score.player_hits), cpu_hits=int(score.cpu_hits),
+            hit_streak=int(score.hit_streak), winning_streak=int(score.winning_streak),
+        )
         if (not math.isfinite(self.movement_baseline_rate) or not 0 <= self.movement_baseline_rate <= 1
                 or isinstance(self.movement_physical_steps, bool)
                 or not isinstance(self.movement_physical_steps, Integral)
                 or not 0 <= self.movement_physical_steps <= 2**31 - 1):
             raise ValueError("Movement calibration requires a rate in [0, 1] and a valid nonnegative step count.")
-        player_score, cpu_score = score["Player"], score["CPU"]
+        player_score, cpu_score = score.player, score.cpu
         gap = player_score - cpu_score
-        moves = score["Left Moves"] + score["Right Moves"]
-        hits = score["Player Hits"]
-        streak = score["Hit Streak"]
+        moves = score.left_moves + score.right_moves
+        hits = score.player_hits
+        streak = score.hit_streak
         expected_moves = self.movement_baseline_rate * self.movement_physical_steps
         movement = min(1.0, moves / expected_moves) if expected_moves > 0 else 0.0
         returns = hits / (hits + cpu_score + 1)
@@ -237,24 +250,18 @@ class IndividualPlayer:
         streak_score = tie_budget * 0.2 * consistency
         move_bonus = tie_budget * 0.1 * movement
         fitness = gap + cpu_preference + hits_score + streak_score + move_bonus
-        self.scores["fitness"] = fitness
-        self.fit_scores = {
-            "Score Ratio": player_score / (cpu_score + 1),
-            "Total Moves": moves,
-            "Move Ratio": min(score["Left Moves"], score["Right Moves"]) /
-            max(score["Left Moves"], score["Right Moves"], 1),
-        }
-        self.fitness_decomposition = {
-            "gap_score": gap,
-            "cpu_preference": cpu_preference,
-            "tie_budget": tie_budget,
-            "hits_score": hits_score,
-            "hits_streak_score": streak_score,
-            "move_bonus": move_bonus,
-            "movement_baseline_rate": self.movement_baseline_rate,
-            "movement_expected_moves": expected_moves,
-            "fitness": fitness,
-        }
+        self.scores.fitness = fitness
+        self.fit_scores = FitnessScores(
+            score_ratio=player_score / (cpu_score + 1),
+            total_moves=moves,
+            move_ratio=min(score.left_moves, score.right_moves) / max(score.left_moves, score.right_moves, 1),
+        )
+        self.fitness_decomposition = FitnessDecomposition(
+            gap_score=gap, cpu_preference=cpu_preference, tie_budget=tie_budget,
+            hits_score=hits_score, hits_streak_score=streak_score, move_bonus=move_bonus,
+            movement_baseline_rate=self.movement_baseline_rate,
+            movement_expected_moves=expected_moves, fitness=fitness,
+        )
         return fitness
 
     def increase_age(self) -> int:
@@ -265,34 +272,34 @@ class IndividualPlayer:
     # NEW! Separate method for retrieving fitness value.
     def get_fitness(self) -> float:
         """Get the fitness."""
-        return self.scores['fitness']
+        return self.scores.fitness
 
     def get_scores(self) -> str:
         """Describe the actual fitness components and raw match results."""
         parts = self.fitness_decomposition
         if parts is None:
             raise RuntimeError("Calculate fitness before displaying its breakdown.")
-        if self.fitness_variant == "legacy":
+        if self.fitness_variant == FitnessVariant.LEGACY:
             return (
-                f"Fitness: {parts['fitness']:.8f}\n"
-                f"Scores -> Player: {self.scores['Player']}, CPU: {self.scores['CPU']}\n"
-                f"Fitness math: ({parts['gap_score']:.8f} <gap> + "
-                f"{parts['move_bonus']:.8f} <movement> + {parts['hits_score']:.8f} <hits> + "
-                f"{parts['hits_streak_score']:.8f} <hit streak> + "
-                f"{parts['winning_streak_score']:.8f} <winning streak>) * "
-                f"{parts['score_ratio_multiplier']:.8f} <score ratio> * "
-                f"{parts['victory_bonus_multiplier']:.8f} <victory>\n"
+                f"Fitness: {parts.fitness:.8f}\n"
+                f"Scores -> Player: {self.scores.player}, CPU: {self.scores.cpu}\n"
+                f"Fitness math: ({parts.gap_score:.8f} <gap> + "
+                f"{parts.move_bonus:.8f} <movement> + {parts.hits_score:.8f} <hits> + "
+                f"{parts.hits_streak_score:.8f} <hit streak> + "
+                f"{parts.winning_streak_score:.8f} <winning streak>) * "
+                f"{parts.score_ratio_multiplier:.8f} <score ratio> * "
+                f"{parts.victory_bonus_multiplier:.8f} <victory>\n"
             )
         return (
-            f"Fitness: {parts['fitness']:.8f}\n"
-            f"Scores -> Player: {self.scores['Player']}, CPU: {self.scores['CPU']}\n"
-            f"Fitness math: {parts['gap_score']} <gap> + "
-            f"{parts['cpu_preference']:.8f} <CPU preference> + "
-            f"{parts['hits_score']:.8f} <returns> + "
-            f"{parts['hits_streak_score']:.8f} <hit streak> + "
-            f"{parts['move_bonus']:.8f} <movement>\n"
-            f"Moves: {self.fit_scores['Total Moves']}, "
-            f"CPU reference: {parts['movement_expected_moves']:.2f}\n"
+            f"Fitness: {parts.fitness:.8f}\n"
+            f"Scores -> Player: {self.scores.player}, CPU: {self.scores.cpu}\n"
+            f"Fitness math: {parts.gap_score} <gap> + "
+            f"{parts.cpu_preference:.8f} <CPU preference> + "
+            f"{parts.hits_score:.8f} <returns> + "
+            f"{parts.hits_streak_score:.8f} <hit streak> + "
+            f"{parts.move_bonus:.8f} <movement>\n"
+            f"Moves: {self.fit_scores.total_moves}, "
+            f"CPU reference: {parts.movement_expected_moves:.2f}\n"
         )
 
     def reset_hit_streak(self) -> None:
@@ -314,17 +321,7 @@ class IndividualPlayer:
         self.max_hit_streak = 0
         self.current_win_streak = 0
         self.max_win_streak = 0
-        self.scores = {
-            'Player': 0,
-            'CPU': 0,
-            'Left Moves': 0,
-            'Right Moves': 0,
-            'Player Hits': 0,
-            'CPU Hits': 0,
-            'Hit Streak': 0,
-            'Winning Streak': 0,
-            'fitness': 0,
-        }
+        self.scores = PlayerScores()
         self.fit_scores = None
         self.fitness_decomposition = None
         self.fitness_variant = None
@@ -341,7 +338,8 @@ class IndividualPlayer:
 
     def __str__(self) -> str:
         """Readable identity."""
-        return 'Player = {0}; fitness = {1}'.format(self.uid, self.scores['fitness'])
+        return 'Player = {0}; fitness = {1}'.format(self.uid, self.scores.fitness)
 
     def __repr__(self):
-        return 'Player = {0}; fitness = {1}'.format(self.uid, self.scores['fitness'])
+        """Return a readable player identity and fitness."""
+        return 'Player = {0}; fitness = {1}'.format(self.uid, self.scores.fitness)

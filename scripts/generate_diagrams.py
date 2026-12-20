@@ -11,7 +11,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.ga.player import ACTION_LABELS, OBSERVATION_LABELS, IndividualPlayer
-from src.utils.functions import crossover_neuron_masks, crossover_parameter_masks
+from src.ga.activations import activation_name
+from src.ga.crossover import crossover_neuron_masks, crossover_parameter_masks
 
 
 COLORS = {
@@ -42,16 +43,13 @@ def _network_spec(player: IndividualPlayer) -> tuple[list[int], list[str]]:
         if sizes[-1] != linear.in_features:
             raise ValueError("Network layers must have matching input/output dimensions.")
         sizes.append(linear.out_features)
-        activation_name = {
-            "Tanh": "tanh",
-            "ReLU": "ReLU",
-            "Sigmoid": "sigmoid",
-        }.get(type(activation).__name__)
-        if activation_name is None:
+        try:
+            name = activation_name(activation)
+        except KeyError:
             raise ValueError(
                 f"Unsupported activation for diagram: {type(activation).__name__}"
-            )
-        activations.append(activation_name)
+            ) from None
+        activations.append(name)
 
     if len(OBSERVATION_LABELS) != sizes[0]:
         raise ValueError("Observation labels do not match the network input size.")

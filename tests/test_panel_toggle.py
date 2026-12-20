@@ -5,6 +5,7 @@ import arcade
 import pytest
 
 from src.ga.player import IndividualPlayer
+from src.ga.validation_state import ValidationStatus
 from src.game import Game, _PongWindow
 
 
@@ -43,7 +44,7 @@ def test_draw_skips_only_panel_work_and_refreshes_when_restored(monkeypatch, tra
     game = Game([IndividualPlayer()], width=400, height=500, timeout=-1)
     game.display_score = not training
     game.training_update_callback = Mock() if training else None
-    game.validation_status = {"reached": True, "generation": 0, "win_rate": 1, "shutout_rate": 1}
+    game.validation_status = ValidationStatus(reached=True, generation=0, win_rate=1, shutout_rate=1)
     player = game.get_display_player()
     zone = game.get_display_zone()
     player.look = Mock(return_value=[0] * 7)

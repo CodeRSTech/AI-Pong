@@ -9,7 +9,7 @@ Note on coordinates:
 """
 
 from src.components.colors import BLACK
-import arcade
+from src.components.drawing import draw_rectangle
 
 
 class Rectangle:
@@ -100,18 +100,4 @@ class Rectangle:
         Args:
             window_height: Current window height, used to flip y-axis for Arcade.
         """
-        # Convert y-down edges to y-up edges
-        left = self.left
-        right = self.right
-        top_y_up = window_height - self.top
-        bottom_y_up = window_height - self.bottom
-
-        # Define corners in CCW order
-        points = [
-            (left,  top_y_up),     # top-left
-            (right, top_y_up),     # top-right
-            (right, bottom_y_up),  # bottom-right
-            (left,  bottom_y_up),  # bottom-left
-        ]
-        arcade.draw_polygon_filled(points, self.color)
-        arcade.draw_polygon_outline(points, arcade.color.BLACK, 1)
+        draw_rectangle(self, window_height)

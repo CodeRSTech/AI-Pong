@@ -10,8 +10,8 @@ from src.ga.player import IndividualPlayer, effective_action
 def test_new_player_has_architecture_and_zeroed_scores():
     p = IndividualPlayer()
     assert len(p.neural_net.layers) == 3
-    assert p.scores['fitness'] == 0
-    assert p.scores['Player'] == 0
+    assert p.scores.fitness == 0
+    assert p.scores.player == 0
 
 
 def test_look_into_matches_allocating_observation():
@@ -47,8 +47,8 @@ def test_reset_winning_streak_tracks_win_streak_only():
 
 def test_fitness_rewards_winning():
     good, bad = IndividualPlayer(), IndividualPlayer()
-    good.scores.update({'Player': 5, 'CPU': 0, 'Player Hits': 10})
-    bad.scores.update({'Player': 0, 'CPU': 5, 'CPU Hits': 10})
+    good.scores.player, good.scores.cpu, good.scores.player_hits = 5, 0, 10
+    bad.scores.player, bad.scores.cpu, bad.scores.cpu_hits = 0, 5, 10
     assert good.calculate_fitness() > bad.calculate_fitness()
 
 
@@ -56,29 +56,29 @@ def test_fitness_rewards_winning():
 def test_fitness_prioritizes_gap_and_fewer_cpu_points(cpu):
     weaker = IndividualPlayer()
     stronger = IndividualPlayer()
-    weaker.scores.update({"Player": cpu + 4, "CPU": cpu + 1, "Player Hits": 100000,
-                          "Hit Streak": 100000, "Left Moves": 100000})
+    weaker.scores.player, weaker.scores.cpu = cpu + 4, cpu + 1
+    weaker.scores.player_hits, weaker.scores.hit_streak, weaker.scores.left_moves = 100000, 100000, 100000
     weaker.movement_baseline_rate = 0.1
     weaker.movement_physical_steps = 1
-    stronger.scores.update({"Player": cpu + 3, "CPU": cpu})
+    stronger.scores.player, stronger.scores.cpu = cpu + 3, cpu
     assert stronger.calculate_fitness("score-priority") > weaker.calculate_fitness("score-priority")
-    stronger.scores.update({"Player": cpu + 4, "CPU": cpu})
+    stronger.scores.player, stronger.scores.cpu = cpu + 4, cpu
     assert stronger.calculate_fitness("score-priority") > weaker.calculate_fitness("score-priority")
 
 
 def test_movement_reward_is_bounded_and_requires_calibration():
     player = IndividualPlayer()
-    player.scores["Left Moves"] = 100
+    player.scores.left_moves = 100
     player.calculate_fitness("score-priority")
-    assert player.fitness_decomposition["move_bonus"] == 0
+    assert player.fitness_decomposition.move_bonus == 0
     player.movement_baseline_rate = 0.5
     player.movement_physical_steps = 100
     player.calculate_fitness("score-priority")
-    capped = player.fitness_decomposition["move_bonus"]
-    player.scores["Right Moves"] = 10000
+    capped = player.fitness_decomposition.move_bonus
+    player.scores.right_moves = 10000
     player.calculate_fitness("score-priority")
-    assert player.fitness_decomposition["move_bonus"] == capped
-    assert 0 < capped <= player.fitness_decomposition["tie_budget"] * 0.1
+    assert player.fitness_decomposition.move_bonus == capped
+    assert 0 < capped <= player.fitness_decomposition.tie_budget * 0.1
 
 
 @pytest.mark.parametrize(("steps", "moves"), [(100, 25), (1000, 250)])
@@ -86,34 +86,34 @@ def test_movement_tie_break_scales_with_physical_opportunities(steps, moves):
     player = IndividualPlayer()
     player.movement_baseline_rate = 0.5
     player.movement_physical_steps = steps
-    player.scores["Left Moves"] = moves
+    player.scores.left_moves = moves
     player.calculate_fitness("score-priority")
-    assert player.fitness_decomposition["move_bonus"] == pytest.approx(
-        player.fitness_decomposition["tie_budget"] * 0.1 * 0.5
+    assert player.fitness_decomposition.move_bonus == pytest.approx(
+        player.fitness_decomposition.tie_budget * 0.1 * 0.5
     )
 
 
 @pytest.mark.parametrize("value", [-1, 1.5, True, 2**31])
 def test_fitness_rejects_invalid_score_counts(value):
     player = IndividualPlayer()
-    player.scores["CPU"] = value
+    player.scores.cpu = value
     with pytest.raises(ValueError, match="CPU must be"):
         player.calculate_fitness("score-priority")
 
 
 def test_fitness_rejects_scores_that_cannot_preserve_numeric_order():
     player = IndividualPlayer()
-    player.scores.update({"Player": 2**31 - 1, "CPU": 100_000_000})
+    player.scores.player, player.scores.cpu = 2**31 - 1, 100_000_000
     with pytest.raises(ValueError, match="numeric range"):
         player.calculate_fitness("score-priority")
 
 
 def test_legacy_fitness_preserves_original_formula_when_selected():
     player = IndividualPlayer()
-    player.scores.update({
-        "Player": 3, "CPU": 0, "Left Moves": 600, "Right Moves": 400,
-        "Player Hits": 10, "CPU Hits": 8, "Hit Streak": 4, "Winning Streak": 3,
-    })
+    player.scores.player, player.scores.cpu = 3, 0
+    player.scores.left_moves, player.scores.right_moves = 600, 400
+    player.scores.player_hits, player.scores.cpu_hits = 10, 8
+    player.scores.hit_streak, player.scores.winning_streak = 4, 3
     expected = ((3 * 17 + 1000 * np.tanh(1) * 2 ** (2 * 400 / 600)
                  + 10 * (10 / 9) * 2 + 4 * 2.5 + 5 * np.tanh(3 / 5))
                 * (3 + 1) ** 2 * 1.03)
@@ -124,13 +124,13 @@ def test_legacy_fitness_preserves_original_formula_when_selected():
 
 def test_score_priority_fitness_is_direct_call_default():
     player = IndividualPlayer()
-    player.scores.update({"Player": 2, "CPU": 1})
+    player.scores.player, player.scores.cpu = 2, 1
     default_fitness = player.calculate_fitness()
-    default_parts = player.fitness_decomposition.copy()
+    default_parts = player.fitness_decomposition
     assert player.fitness_variant == "score-priority"
 
     explicit_player = IndividualPlayer()
-    explicit_player.scores.update({"Player": 2, "CPU": 1})
+    explicit_player.scores.player, explicit_player.scores.cpu = 2, 1
     assert explicit_player.calculate_fitness("score-priority") == pytest.approx(default_fitness)
     assert explicit_player.fitness_decomposition == default_parts
 
@@ -165,8 +165,8 @@ def test_stay_override_truth_table(left, stay, right, expected):
 
     direction = (-1, 0, 1)[expected]
     assert zone.ai_paddle.pos_x == pytest.approx(before + direction * max(2.0, zone.speed))
-    assert player.scores["Left Moves"] == (direction == -1)
-    assert player.scores["Right Moves"] == (direction == 1)
+    assert player.scores.left_moves == (direction == -1)
+    assert player.scores.right_moves == (direction == 1)
 
 
 def test_single_and_batched_thresholds_include_stay():
