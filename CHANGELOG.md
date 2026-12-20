@@ -18,6 +18,9 @@ Notable project changes are recorded here. This changelog may not include every 
 - Add a read-only movement analysis command that reports the median AI-to-CPU
   movement ratio for the last ten validated legacy-generation winners.
 
+- Add the Umami analytics tracker to the GitHub Pages homepage and the MkDocs
+  site.
+
 ### Fixed
 
 - Reduce intermittent GitHub Pages deployment failures by separating artifact

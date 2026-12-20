@@ -5,6 +5,7 @@ repo_name: CodeRSTech/AI-Pong
 
 theme:
   name: material
+  custom_dir: overrides
   features:
     - navigation.tabs
     - navigation.sections
