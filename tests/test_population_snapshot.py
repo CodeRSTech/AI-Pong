@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 import pytest
@@ -115,6 +116,25 @@ def test_snapshot_rejects_corruption_without_changing_original(tmp_path):
     with pytest.raises(FileExistsError):
         save_population_snapshot(path, [IndividualPlayer()], {})
     assert (path / "member-000000.pt").read_bytes() == b"corrupt"
+
+
+def test_snapshot_rejects_five_neuron_network_architecture(tmp_path):
+    """A five-neuron snapshot cannot be restored into the eight-neuron network."""
+    path = tmp_path / "population"
+    save_population_snapshot(path, [IndividualPlayer()], {})
+    weights_path = path / "member-000000.pt"
+    weights = torch.load(weights_path, weights_only=True)
+    weights["layers.1.0.weight"] = torch.zeros(5, 10)
+    weights["layers.1.0.bias"] = torch.zeros(5)
+    weights["layers.2.0.weight"] = torch.zeros(3, 5)
+    torch.save(weights, weights_path)
+    manifest_path = path / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["members"][0]["sha256"] = hashlib.sha256(weights_path.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Incompatible weights"):
+        load_population_snapshot(path)
 
 
 def test_snapshot_rejects_duplicate_members_and_path_traversal(tmp_path):

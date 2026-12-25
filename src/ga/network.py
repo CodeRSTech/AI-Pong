@@ -110,19 +110,34 @@ class NeuralNet(nn.Module):
 
     def load_weights(self, path: str) -> None:
         """
-        Load model weights from file.
+        Load compatible model weights from file.
         """
         state = torch.load(path, map_location=DEVICE)
         if (
             isinstance(state, dict)
             and isinstance(state.get("layers.2.0.weight"), torch.Tensor)
-            and tuple(state["layers.2.0.weight"].shape) == (2, 8)
+            and state["layers.2.0.weight"].ndim == 2
+            and state["layers.2.0.weight"].shape[0] == 2
             and len(self.layers) == 3
             and self.layers[-1][0].out_features == 3
         ):
             raise RuntimeError(
                 "This checkpoint uses the legacy two-output network and is incompatible with "
                 "Left/Stay/Right. Retrain a three-output model."
+            )
+        if (
+            isinstance(state, dict)
+            and isinstance(state.get("layers.1.0.weight"), torch.Tensor)
+            and tuple(state["layers.1.0.weight"].shape) == (5, 10)
+            and isinstance(state.get("layers.2.0.weight"), torch.Tensor)
+            and tuple(state["layers.2.0.weight"].shape) == (3, 5)
+            and len(self.layers) == 3
+            and self.layers[1][0].out_features == 8
+            and self.layers[2][0].out_features == 3
+        ):
+            raise RuntimeError(
+                "This checkpoint uses the 7-10-5-3 network and is incompatible with "
+                "the 7-10-8-3 network. Retrain a model or use the matching code for playback."
             )
         self.load_state_dict(state)
         self.to(DEVICE)

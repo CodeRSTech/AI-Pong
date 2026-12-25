@@ -3,7 +3,7 @@ import pytest
 import torch
 
 from src.game import Game
-from src.ga.network import BatchedPopulationBrain
+from src.ga.network import BatchedPopulationBrain, NeuralNet
 from src.ga.player import IndividualPlayer, effective_action
 
 
@@ -223,15 +223,30 @@ def test_stay_preserves_existing_no_direction_return_behavior():
     assert player.apply_move(zone, False, True, False) is False
 
 
-def test_checkpoint_compatibility_requires_new_output_shape(tmp_path):
+@pytest.mark.parametrize("hidden_size", [5, 8])
+def test_checkpoint_compatibility_requires_new_output_shape(tmp_path, hidden_size):
     player = IndividualPlayer()
     new_path = tmp_path / "new.pt"
     player.neural_net.save_weights(str(new_path))
     IndividualPlayer().neural_net.load_weights(str(new_path))
     legacy = tmp_path / "legacy.pt"
-    state = player.neural_net.state_dict()
-    state["layers.2.0.weight"] = state["layers.2.0.weight"][:2]
-    state["layers.2.0.bias"] = state["layers.2.0.bias"][:2]
-    torch.save(state, legacy)
+    old_network = NeuralNet()
+    old_network.add_layer(7, 10, "tanh")
+    old_network.add_layer(10, hidden_size, "relu")
+    old_network.add_layer(hidden_size, 2, "binary")
+    old_network.save_weights(str(legacy))
     with pytest.raises(RuntimeError, match="legacy two-output.*Retrain"):
         IndividualPlayer().neural_net.load_weights(str(legacy))
+
+
+def test_five_neuron_checkpoint_requires_matching_architecture(tmp_path):
+    """Five-neuron checkpoint weights cannot load into the eight-neuron model."""
+    previous = NeuralNet()
+    previous.add_layer(7, 10, "tanh")
+    previous.add_layer(10, 5, "relu")
+    previous.add_layer(5, 3, "binary")
+    path = tmp_path / "previous.pt"
+    previous.save_weights(str(path))
+
+    with pytest.raises(RuntimeError, match="7-10-5-3.*7-10-8-3.*Retrain"):
+        IndividualPlayer().neural_net.load_weights(str(path))
