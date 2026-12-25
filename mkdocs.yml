@@ -56,7 +56,10 @@ plugins:
 
 markdown_extensions:
   - admonition
+  - attr_list
   - pymdownx.details
+  - pymdownx.tabbed:
+      alternate_style: true
   - pymdownx.arithmatex:
       generic: true
   - pymdownx.highlight:
@@ -69,31 +72,35 @@ markdown_extensions:
           format: !!python/name:pymdownx.superfences.fence_code_format
 
 nav:
-  - Home: index.md
-  - Overview:
-      - Overview: docs-overview.md
+  - Start here:
+      - Welcome: index.md
+      - Quickstart: quickstart.md
+      - Your first training run: first-training-run.md
+      - Documentation map: docs-overview.md
+  - User guides:
+      - Training reference: training.md
+      - Changing the network architecture: network-customization.md
+      - Benchmark findings: benchmark-report.md
+      - Web demo: web-demo.md
+  - How it works:
       - Architecture:
           - Overview: architecture/index.md
           - Genetic algorithm: architecture/genetic-algorithm.md
           - Neural network: architecture/neural-network.md
           - Simulation and rendering: architecture/simulation-rendering.md
           - Animation pipeline: architecture/animation-pipeline.md
-      - Roadmap: ROADMAP.md
-      - Releases:
-        - 2.1.0: releases/2.1.0.md
-        - 2.0.0: releases/2.0.0.md
-        - 1.4.0: releases/1.4.0.md
-  - Guides:
-      - Training: training.md
-      - Changing the network architecture: network-customization.md
-      - Benchmark findings: benchmark-report.md
-      - Web demo: web-demo.md
+      - Fitness functions: fitness.md
+      - Coordinate system: coordinates.md
   - Development:
       - Development: development/development.md
       - Documentation style: development/documentation-style.md
+      - Documentation audit: development/documentation-audit.md
       - Defensive guards: development/defensive-guards.md
-  - Components:
-      - Coordinate system: coordinates.md
-      - Fitness: fitness.md
+  - Reference & releases:
+      - Roadmap: ROADMAP.md
+      - Releases:
+          - 2.1.0: releases/2.1.0.md
+          - 2.0.0: releases/2.0.0.md
+          - 1.4.0: releases/1.4.0.md
   - API Reference: reference/api/index.md
   - Portfolio: https://www.rishbhsharma.in
