@@ -11,9 +11,13 @@ moves the paddle; both or neither leave it still. The network panel highlights
 the effective action, including Stay when directions conflict or are absent.
 
 !!! warning "Checkpoint compatibility"
-    Older two-output Python checkpoints are incompatible and require
-    retraining. The [homepage browser demo](../web-demo.md) still uses its
-    legacy two-output model and action rules.
+    Compatible 7 → 10 → 8 → 3 Python checkpoints can be played. Five-neuron
+    and older two-output checkpoints and population snapshots require matching
+    code or retraining. The [homepage browser demo](../web-demo.md) still uses
+    its legacy two-output model and action rules.
+
+See [changing the network architecture](../network-customization.md) for a
+step-by-step guide to changing hidden layers safely.
 
 ![The current network topology, input labels, layer sizes, and activations.](../images/neural-network.svg)
 
@@ -35,6 +39,8 @@ connection across the whole network in the current frame, so the strongest is
 fully opaque and zero signals are transparent. Connections without available
 source activations are hidden. Because the scale is relative, a connection's
 opacity can change when another connection's signal changes.
+Changing a hidden layer does not guarantee stronger signals or better play;
+both require evaluation with trained models.
 
 `NumPy` is used for observation arrays, while `PyTorch` stores and evaluates
 the neural-network parameters.

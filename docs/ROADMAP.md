@@ -27,7 +27,7 @@ The following code-level TODOs were moved here for filing as focused GitHub issu
 
 The Python network now has independent Left, Stay and Right outputs. Stay
 overrides both directions; otherwise both or neither direction means no
-movement. Python checkpoints require retraining for the new
+movement. Python checkpoints require retraining for the current
 **7 → 10 → 8 → 3** architecture. The browser remains on its legacy
 two-output model until browser support and a suitable new checkpoint are ready.
 

@@ -18,8 +18,9 @@ Each candidate AI is a fully connected **7 → 10 → 8 → 3** neural network:
 seven normalized game observations enter two hidden layers, and independently
 thresholded Left, Stay, and Right outputs control the paddle. Stay overrides
 movement; otherwise conflicting or absent direction outputs leave it still.
-Existing two-output Python checkpoints require retraining. The homepage browser
-demo temporarily retains its [legacy two-output model](docs/web-demo.md).
+Python checkpoints and population snapshots with different shapes require
+matching code or retraining. The homepage browser demo temporarily retains its
+[legacy two-output model](docs/web-demo.md).
 The network uses
 PyTorch; NumPy provides observation and batch-input arrays. Arcade supplies
 the 2D window, event loop, and rendering, while headless training uses the

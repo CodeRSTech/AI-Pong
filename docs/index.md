@@ -23,6 +23,7 @@ python -m src.main
 ## Guides
 
 - [Architecture](architecture/index.md): population evaluation, neural network, simulation, and rendering.
+- [Changing the network architecture](network-customization.md): edit hidden layers, check compatibility, and evaluate changes.
 - [Homepage model demo](web-demo.md): browser inference and exporting future checkpoints.
 - [Fitness functions](fitness.md): the score-priority default and previous
   legacy formula.

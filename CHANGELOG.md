@@ -28,12 +28,16 @@ Notable project changes are recorded here. This changelog may not include every 
 
 ### Changed
 
+- Retained the 7 → 10 → 8 → 3 Python network after a five-neuron experiment.
+  Five-neuron checkpoints and population snapshots require matching code or
+  retraining; compatible eight-neuron checkpoints remain usable. Added a guide
+  to changing the network architecture. The browser model is unchanged.
 - Organized the genetic algorithm entry point into the `src.ga.ga_core` package;
   existing `GeneticAlgorithm` imports remain available.
 - Python player scores, fitness details, and validation results now expose
   typed attributes instead of dictionary keys; `as_dict()` preserves their
-  serialized fields. Existing checkpoints, run artifacts, and version-one
-  population snapshot records remain compatible.
+  serialized fields. Run artifacts and version-one population snapshot record
+  schemas remain compatible with matching network shapes.
 - Separated Arcade presentation, simulation helpers, crossover, trace
   validation, and benchmark artifact handling into focused modules.
 - Added `--fitness score-priority`, now the default for CLI and Python

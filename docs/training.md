@@ -37,9 +37,9 @@ Rendered training additionally accepts `--no-sound`. The tester accepts
 
 !!! warning "Checkpoint compatibility"
     Current Python training produces three-output checkpoints. Older
-    two-output Python checkpoints require retraining; the browser demo
-    intentionally still uses its separate legacy model. Checkpoints cannot
-    resume an evolution run.
+    two-output and 7 → 10 → 5 → 3 Python checkpoints require matching code
+    or retraining; the browser demo intentionally uses its separate legacy
+    model. Checkpoints cannot resume an evolution run.
 
 ## Generation timeout
 
@@ -69,7 +69,7 @@ python -m src.train --population 250 --generations 50 --fitness score-priority
 
 `FPS` is the base update rate; `SPEED` multiplies the Arcade update rate and is also passed to play zones to affect paddle movement. `STEPS_PER_FRAME` (default 15) determines the number of normal-time ticks evaluated on each Arcade update. The approximate tick rate is `FPS × SPEED × STEPS_PER_FRAME` per normal-time second. The per-tick time increment is scaled so `TIME_OUT` remains a normal-time budget, not a number of physical steps.
 
-Shallow trajectories receive independent extra physical steps, up to 5× near horizontal; see [simulation rules](architecture/simulation-rendering.md). Each zone has the same timeout budget but may get a different number of decisions and scoring opportunities. Rendered and headless training now use the same fixed normal-time delta; a slow rendered window takes longer in wall-clock time rather than shortening the tick budget. Tester playback still uses callback timing. This timing change and differing [fitness variants](fitness.md) affect run comparability. `settings.json` records the fast-forward and fitness policies; benchmark provenance records training and evaluation policies. Checkpoint shapes are unchanged by these changes, but 2.0.0's three-output network requires retraining older two-output Python checkpoints. See [migration guidance](releases/2.0.0.md#compatibility-and-migration).
+Shallow trajectories receive independent extra physical steps, up to 5× near horizontal; see [simulation rules](architecture/simulation-rendering.md). Each zone has the same timeout budget but may get a different number of decisions and scoring opportunities. Rendered and headless training now use the same fixed normal-time delta; a slow rendered window takes longer in wall-clock time rather than shortening the tick budget. Tester playback still uses callback timing. This timing change and differing [fitness variants](fitness.md) affect run comparability. `settings.json` records the fast-forward and fitness policies; benchmark provenance records training and evaluation policies. See the [network guide](architecture/neural-network.md) for current checkpoint compatibility.
 
 Headless runs report progress every tenth of each generation, including measured normal-time ticks per second. Fast-forward may increase computation and wall-clock runtime even though it reduces the normal-time budget spent waiting for shallow rallies. `--torch-threads` controls PyTorch's CPU intra-op parallelism and defaults to one thread for these small batched networks.
 
@@ -150,6 +150,13 @@ The [benchmark findings](benchmark-report.md) show how to explain results and
 limitations without overstating them.
 
 ## Checkpoints
+
+The 7 → 10 → 8 → 3 Python network can play compatible checkpoints with that
+architecture. Five-neuron and older two-output checkpoints and population
+snapshots cannot load into it; use matching code and environment for historical
+playback or train a fresh population. There is no automatic conversion. The
+tester may select an incompatible checkpoint by default; use `--checkpoint`
+to select a compatible file explicitly.
 
 Each training run creates a timestamped subdirectory under `runs/` (or the path specified with `--output-dir`). It contains `settings.json`, `metrics.csv`, `validation.csv`, `validation_scenarios.jsonl`, `elite_model.pt`, and top-player checkpoints under `checkpoints/`. Score-priority runs also write `fitness_calibration.jsonl`, even with verbose logs disabled. Metrics and the generation checkpoints, including `elite_model.pt`, are saved after fitness ranking and before validation. The elite file is overwritten each generation with that generation's fitness winner; it is not the best-ever model and may not pass validation. Validation records are appended after the entire scenario suite finishes. The [1.4.0 release notes](releases/1.4.0.md#run-directory-and-artifact-formats) describe the original artifact fields and timing; use the [2.0.0 artifact additions](releases/2.0.0.md#commands-and-run-artifacts) and the current telemetry fields below for subsequent changes.
 
