@@ -1,5 +1,9 @@
 # Training tips
 
+New to AI-Pong? Start with the [quickstart](quickstart.md) and
+[first training run](first-training-run.md) before using this guide as a
+reference for options, artifacts, and evaluation.
+
 Start a bounded headless run from the repository root:
 
 ```bash
@@ -69,7 +73,7 @@ python -m src.train --population 250 --generations 50 --fitness score-priority
 
 `FPS` is the base update rate; `SPEED` multiplies the Arcade update rate and is also passed to play zones to affect paddle movement. `STEPS_PER_FRAME` (default 15) determines the number of normal-time ticks evaluated on each Arcade update. The approximate tick rate is `FPS × SPEED × STEPS_PER_FRAME` per normal-time second. The per-tick time increment is scaled so `TIME_OUT` remains a normal-time budget, not a number of physical steps.
 
-Shallow trajectories receive independent extra physical steps, up to 5× near horizontal; see [simulation rules](architecture/simulation-rendering.md). Each zone has the same timeout budget but may get a different number of decisions and scoring opportunities. Rendered and headless training now use the same fixed normal-time delta; a slow rendered window takes longer in wall-clock time rather than shortening the tick budget. Tester playback still uses callback timing. This timing change and differing [fitness variants](fitness.md) affect run comparability. `settings.json` records the fast-forward and fitness policies; benchmark provenance records training and evaluation policies. See the [network guide](architecture/neural-network.md) for current checkpoint compatibility.
+Shallow trajectories receive independent extra physical steps, up to 5× near horizontal; see [simulation rules](architecture/simulation-rendering.md). Each zone has the same timeout budget but may get a different number of decisions and scoring opportunities. Rendered training, headless training and tester playback use the same fixed normal-time delta; a slow rendered window takes longer in wall-clock time rather than changing the tick budget. Historical timing changes and differing [fitness variants](fitness.md) affect run comparability. `settings.json` records the fast-forward and fitness policies; benchmark provenance records training and evaluation policies. See the [network guide](architecture/neural-network.md) for current checkpoint compatibility.
 
 Headless runs report progress every tenth of each generation, including measured normal-time ticks per second. Fast-forward may increase computation and wall-clock runtime even though it reduces the normal-time budget spent waiting for shallow rallies. `--torch-threads` controls PyTorch's CPU intra-op parallelism and defaults to one thread for these small batched networks.
 
@@ -293,8 +297,8 @@ to the maximum achievable ideal fraction, and the run reports the clamp.
 `spawn.serve_forgiveness`, direction-specific
 `effective_serve_forgiveness` and bounds, and `variables.DIFFICULTY`.
 Geometries that cannot meet even zero slack in this conservative model are
-rejected with an error. Tester playback uses its own selected difficulty; it
-does not automatically load a checkpoint's run settings.
+rejected with an error. Tester playback loads the run's saved difficulty unless
+an explicit `--difficulty` overrides it.
 
 The calculation assumes continuous arrival, ideal wall reflections and a
 paddle able to move directly at its speed cap. Actual discrete wall and
@@ -314,6 +318,18 @@ comparable across the policy change, but checkpoint shapes are unchanged.
 
 Run `python -m src.tester` to load the newest run directory containing an elite checkpoint, or specify a file with `python -m src.tester --checkpoint path\to\model.pt`. The viewer also accepts `--runs-dir` to change the default search root (`runs`). Existing checkpoints are not used to resume evolution: each training invocation creates a fresh population and a new run directory.
 
+The tester reads `settings.json` beside the run's `elite_model.pt` or above
+its `checkpoints` directory. It restores FPS, speed, steps per frame, court
+dimensions, paddle width and difficulty. An explicit `--difficulty` overrides
+the saved value and logs a warning if they differ. If the file or a setting is
+missing, the tester warns and uses the current default for that setting;
+malformed or invalid settings cause an error. Playback remains unlimited
+instead of using the training timeout.
+
+Matching settings and fixed steps do not reproduce a training game by
+themselves: initial states, random streams, code versions and environments
+also affect trajectories.
+
 ## Validation target
 
 ???+ tip "Use a larger validation suite for assessment"
@@ -327,7 +343,7 @@ python -m src.main --validation-games 20
 python -m src.train --validation-games 20
 ```
 
-Every generation's elite is tested in 2 fresh scenarios by default in both training modes. Use `--validation-games 20` (or another positive count) for a larger suite. Ball and paddle positions and ball direction vary, and game duration ranges from 6–18 seconds. Both paddles use the same `PADDLE_WIDTH` setting as training and tester playback (80 pixels by default); edit `src/variables.py` to change it. The target remains at least 95% wins and 90% CPU shutouts. With 2 games, both must be wins and CPU shutouts, and the small sample provides limited evidence of reliability. Reaching the target is recorded and shown in green in the rendered `src.main` window; validation is informational and does not affect fitness ranking or selection.
+Every generation's elite is tested in 2 fresh scenarios by default in both training modes. Use `--validation-games 20` (or another positive count) for a larger suite. Ball and paddle positions and ball direction vary, and game duration ranges from 6–18 seconds. Both paddles use the training `PADDLE_WIDTH` setting (80 pixels by default); edit `src/variables.py` to change it for new runs. Tester playback uses the saved width when available. The target remains at least 95% wins and 90% CPU shutouts. With 2 games, both must be wins and CPU shutouts, and the small sample provides limited evidence of reliability. Reaching the target is recorded and shown in green in the rendered `src.main` window; validation is informational and does not affect fitness ranking or selection.
 
 Earlier versions randomized paddle width from 50–120 pixels. Removing that draw also changes the other scenario values produced for the same seed, so results from the earlier validation policy are not directly comparable. New run settings and scenario records contain the actual width. Benchmarking uses the width recorded in the source run, or the historical 80-pixel training default for older settings without a width.
 

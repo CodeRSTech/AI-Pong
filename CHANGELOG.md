@@ -23,11 +23,15 @@ Notable project changes are recorded here. This changelog may not include every 
 
 ### Fixed
 
+- Match tester playback's fixed simulation timing and saved run settings to
+  training, while keeping playback unlimited and allowing difficulty overrides.
 - Reduce intermittent GitHub Pages deployment failures by separating artifact
   upload and deployment into dependent jobs.
 
 ### Changed
 
+- Reorganize the documentation around reader goals and add a guided
+  quickstart and first-training walkthrough for new users.
 - Retained the 7 → 10 → 8 → 3 Python network after a five-neuron experiment.
   Five-neuron checkpoints and population snapshots require matching code or
   retraining; compatible eight-neuron checkpoints remain usable. Added a guide

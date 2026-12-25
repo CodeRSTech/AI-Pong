@@ -31,6 +31,8 @@ at it in the same change.
 
 - Write for quick lookup: introduce the purpose, use descriptive headings and
   short paragraphs, and link related explanations rather than repeating them.
+- For a tutorial, lead with a reader's goal, explain what each step achieves,
+  and show what to expect before linking to deeper reference material.
 - Consider Material admonitions when a warning, recommendation, context, or
   optional detail deserves separation. Choose their type for meaning, not
   color: `warning` for compatibility risks, `note` or `info` for context,
@@ -52,6 +54,8 @@ at it in the same change.
   ```powershell``` for Windows-specific examples (this repo's primary
   development platform), and ```console``` for the diagram generator, which
   is invoked the same way everywhere.
+- Use Material tabs for equivalent platform-specific steps, with a clear label
+  for each shell. Keep shared steps outside the tabs so readers do not miss them.
 - Mermaid diagrams are enabled via `pymdownx.superfences` in `mkdocs.yml`
   (fence name `mermaid`) for future use; prefer a generated SVG (see
   [animation pipeline](../architecture/animation-pipeline.md)) when the

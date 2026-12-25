@@ -11,6 +11,7 @@ from src.components.colors import (
     PLAYER_ACCENT, TEXT_MUTED, TEXT_PRIMARY, WEIGHT_NEGATIVE, WEIGHT_POSITIVE,
 )
 from src.ga.player import ACTION_LABELS, OBSERVATION_LABELS, effective_action
+from src.timing import simulation_delta
 from src.training_phase import TrainingPhase
 from src.utils import logger
 
@@ -216,7 +217,7 @@ class _PongWindow(arcade.Window):
             return
 
         steps_per_frame = game.steps_per_frame
-        step_delta = delta_time / steps_per_frame
+        step_delta = simulation_delta(game.fps, game.speed, steps_per_frame)
         game.run_steps(steps_per_frame, step_delta)
         self.time_running = game.time_running
 

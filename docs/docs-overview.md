@@ -1,25 +1,19 @@
-# Documentation overview
+# Documentation map
 
-AI-Pong evolves neural networks with a genetic algorithm and uses Pong simulations to evaluate them. These docs cover how the project works, how to train and extend it, and the Python components behind its core behavior.
+Already know what you are looking for? Use this map to find the right kind of
+answer. If this is your first visit, start with the [quickstart](quickstart.md).
 
-## Learn the project
+| Your question | Where to go |
+|---|---|
+| How do I run AI-Pong and make sense of the result? | [Your first training run](first-training-run.md), then the [training guide](training.md) |
+| What does the browser demo do? | [Homepage model demo](web-demo.md) |
+| How do the network, simulation, and evolution fit together? | [Architecture](architecture/index.md), [fitness](fitness.md), and [coordinates](coordinates.md) |
+| How can I change the network? | [Changing the network architecture](network-customization.md) |
+| What have experiments actually shown? | [Benchmark findings](benchmark-report.md) |
+| How do I work on the project or its documentation? | [Development](development/development.md) and [documentation style](development/documentation-style.md) |
+| What changed between versions? | [Compatibility and migration](releases/2.1.0.md) and the release notes |
+| Where is the Python API? | [API reference](reference/api/index.md), generated from source docstrings |
 
-- [Architecture](architecture/index.md) explains population evaluation, neural networks, simulation, and rendering.
-- [Coordinate system](coordinates.md) describes simulation coordinates and their relationship to Arcade rendering.
-- [Fitness functions](fitness.md) explains the score-priority default and how
-  to select the previous legacy formula.
-- [Web demo](web-demo.md) covers browser inference and exporting model checkpoints.
-
-## Run and extend AI-Pong
-
-- [Training](training.md) covers training options, timeouts, population size, and mutation.
-- [Animation pipeline](architecture/animation-pipeline.md) describes the source-driven animation workflow.
-- [Roadmap](ROADMAP.md) records current project direction.
-- [Compatibility and migration](releases/2.1.0.md) explains release and
-  unreleased compatibility changes, fitness variants, and migration.
-
-## Reference
-
-The [API reference](reference/api/index.md) is generated from the core Python modules with mkdocstrings.
-
-For setup instructions and a short project introduction, see the [home page](index.md).
+The [roadmap](ROADMAP.md) covers future directions, while the
+[documentation audit](development/documentation-audit.md) records priorities
+for improving this site.
