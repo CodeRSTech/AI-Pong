@@ -6,6 +6,10 @@ Notable project changes are recorded here. This changelog may not include every 
 
 ### Added
 
+- Document suspected training-throughput bottlenecks and a profiling recipe
+  in a new Training performance development page. The findings come from code
+  analysis and have not yet been confirmed with a profiler.
+
 - Record detailed per-player selection outcomes and generation summaries to
   help investigate stationary players and population turnover.
 - Show live scores, hits, moves and streaks for the displayed player in the

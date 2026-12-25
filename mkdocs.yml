@@ -92,6 +92,7 @@ nav:
       - Development: development/development.md
       - Documentation style: development/documentation-style.md
       - Defensive guards: development/defensive-guards.md
+      - Training performance: development/performance.md
   - Components:
       - Coordinate system: coordinates.md
       - Fitness: fitness.md
