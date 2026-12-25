@@ -1,9 +1,14 @@
+import random
+from copy import deepcopy
 from types import SimpleNamespace
 
-from src.game import Game
+import pytest
+
+from src.game import Game, _PongWindow
 from src.components.geometry import Vec2
 from src.components.colors import CPU_ACCENT, PLAYER_ACCENT
 from src.ga.player import IndividualPlayer
+from src.timing import simulation_delta
 
 
 def test_headless_epoch_runs_and_returns_players():
@@ -125,3 +130,33 @@ def test_headless_game_does_not_route_sound_events():
     game.zones[0]._emit_sound_event("score")
 
     assert events == []
+
+
+@pytest.mark.parametrize("callback_delta", [0.001, 0.1, 1.0])
+def test_standalone_playback_matches_headless_fixed_steps(callback_delta):
+    """Callback delays must not change simulation time or the resulting trajectory."""
+    player = IndividualPlayer()
+    settings = dict(fps=60, speed=2.5, steps_per_frame=4, timeout=-1)
+    random.seed(41)
+    playback = Game([deepcopy(player)], **settings)
+    random.seed(41)
+    headless = Game([deepcopy(player)], **settings)
+    initial_rng = random.getstate()
+    window = SimpleNamespace(game=playback, _exiting=False, time_running=0)
+
+    random.setstate(initial_rng)
+    for _ in range(25):
+        _PongWindow.on_update(window, callback_delta)
+    random.setstate(initial_rng)
+    headless.run_steps(100, simulation_delta(60, 2.5, 4))
+
+    actual, expected = playback.zones[0], headless.zones[0]
+    assert playback.time_running == headless.time_running == window.time_running
+    assert playback.normal_ticks == headless.normal_ticks
+    assert actual.physical_steps == expected.physical_steps
+    assert (actual.ball.center, actual.ball.speed.x, actual.ball.speed.y) == (
+        expected.ball.center, expected.ball.speed.x, expected.ball.speed.y,
+    )
+    assert (actual.ai_paddle.pos_x, actual.cpu_paddle.pos_x, actual.ai_player.scores) == (
+        expected.ai_paddle.pos_x, expected.cpu_paddle.pos_x, expected.ai_player.scores,
+    )

@@ -81,7 +81,8 @@ def test_difficulty_cli_and_validation_reject_invalid_values():
     assert not args.verbose_logging
     for module in (train, main, tester):
         parser = module.create_parser() if module is tester else module.create_arg_parser()
-        assert parser.parse_args([]).difficulty == VARIABLES["DIFFICULTY"]
+        expected_default = None if module is tester else VARIABLES["DIFFICULTY"]
+        assert parser.parse_args([]).difficulty == expected_default
         assert parser.parse_args(["--difficulty", "0"]).difficulty == 0
         assert parser.parse_args(["--difficulty", "10"]).difficulty == 10
         for value in ("-0.01", "10.01", "nan"):
@@ -89,10 +90,11 @@ def test_difficulty_cli_and_validation_reject_invalid_values():
                 module.main(["--difficulty", value])
 
 
-def test_tester_passes_selected_difficulty_to_game(monkeypatch):
+def test_tester_passes_selected_difficulty_to_game(monkeypatch, tmp_path):
     """Playback must use the selected policy rather than the training default."""
     seen = []
     monkeypatch.setattr(tester, "load_player", lambda *args: IndividualPlayer())
+    monkeypatch.setattr(tester, "find_latest_checkpoint", lambda *args: tmp_path / "elite_model.pt")
     monkeypatch.setattr(Game, "start", lambda self: seen.append(self.zones[0].serve_geometry.difficulty))
     assert tester.main(["--no-sound", "--difficulty", "6.25"]) == 0
     assert seen == [6.25]
@@ -631,7 +633,7 @@ def test_rendered_and_headless_validation_share_scenario_metrics():
     assert rendered_run.result == headless_result
 
 
-def test_shared_width_applies_to_game_tester_and_validator(monkeypatch):
+def test_shared_width_applies_to_game_tester_and_validator(monkeypatch, tmp_path):
     from src.ga.validation import EliteValidator
 
     monkeypatch.setitem(VARIABLES, "PADDLE_WIDTH", 110)
@@ -649,6 +651,7 @@ def test_shared_width_applies_to_game_tester_and_validator(monkeypatch):
         captured.append(self.paddle_width)
 
     monkeypatch.setattr(tester, "load_player", lambda *args: player)
+    monkeypatch.setattr(tester, "find_latest_checkpoint", lambda *args: tmp_path / "elite_model.pt")
     monkeypatch.setattr(Game, "start", fake_start)
     assert tester.main(["--no-sound"]) == 0
     assert captured == [110]
