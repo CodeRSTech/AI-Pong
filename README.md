@@ -182,14 +182,14 @@ The saved elite is overwritten with each generation's fitness winner before
 validation; it is not a best-ever model, guaranteed to meet the validation
 target, or a resumable training checkpoint. Every invocation starts a fresh
 population. See the [2.0.0 release notes](docs/releases/2.0.0.md) for migration
-details and the [training guide](docs/training.md#checkpoints) for current
+details and the [training guide](docs/training/artifacts.md#checkpoints) for current
 artifact schemas and save timing.
 
 To collect a fixed-suite learning curve, train locally with `python -m
 src.train`, then evaluate a completed compatible run with `python -m
 scripts.benchmark_training`. The hosted **Headless benchmark** workflow was
 removed to avoid accidental billing; local evaluation remains available. See
-the [benchmark guide](docs/training.md#headless-learning-benchmark) for commands,
+the [benchmark guide](docs/training/evaluation.md#headless-learning-benchmark) for commands,
 required inputs, and interpretation limits.
 The [benchmark findings](docs/benchmark-report.md) describe the first cloud
 run, short checkpoint diagnostics, and potential improvements.
@@ -210,7 +210,7 @@ Defaults in `src/variables.py`:
 | `STEPS_PER_FRAME` |    `15` | Simulation steps evaluated on each Arcade update.                                   |
 | `PANEL_WIDTH`     |   `640` | Width of the neural-network visualization panel.                                    |
 
-The approximate simulation workload is `FPS × SPEED × STEPS_PER_FRAME` steps per second; the per-step time increment keeps the timeout in elapsed seconds. Population size, generations, seed, timeout, and timing values can be set from either CLI; see `python -m src.train --help`. The tester restores saved simulation settings when available; `--difficulty` overrides the saved difficulty. At the default 7.5, the requested ideal reaction slack is 25%; court geometry may reduce it. This idealized reachability is not a guarantee of actual gameplay or shutouts. See [serve geometry](docs/training.md#serve-geometry-and-reachability) for the scale and limitations. Validation randomizes positions and ball direction and game duration (6–18 seconds), but uses the same configured paddle width as training. The GA's elite/crossover rates are defined in `src/ga/ga_core/algorithm.py` and mutation settings in `src/ga/ga_core/constants.py`.
+The approximate simulation workload is `FPS × SPEED × STEPS_PER_FRAME` steps per second; the per-step time increment keeps the timeout in elapsed seconds. Population size, generations, seed, timeout, and timing values can be set from either CLI; see `python -m src.train --help`. The tester restores saved simulation settings when available; `--difficulty` overrides the saved difficulty. At the default 7.5, the requested ideal reaction slack is 25%; court geometry may reduce it. This idealized reachability is not a guarantee of actual gameplay or shutouts. See [serve geometry](docs/training/evaluation.md#serve-geometry-and-reachability) for the scale and limitations. Validation randomizes positions and ball direction and game duration (6–18 seconds), but uses the same configured paddle width as training. The GA's elite/crossover rates are defined in `src/ga/ga_core/algorithm.py` and mutation settings in `src/ga/ga_core/constants.py`.
 
 ## FAQ
 

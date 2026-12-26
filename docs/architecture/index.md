@@ -1,54 +1,108 @@
-# Architecture
+# Architecture: from a Pong game to a population
 
-This section explains how AI-Pong evolves and evaluates its neural-network
-players. It is organized by concern:
+Imagine watching the ball approach a paddle. The player has to decide whether
+to move left, stay, or move right. AI-Pong repeats that decision across a
+population of players, then uses their results to build another generation.
 
-- [Genetic algorithm](genetic-algorithm.md) covers selection, crossover, and
-  mutation.
-- [Neural network](neural-network.md) covers the player model, its
-  activations, and the modular gameplay-explanation tooling.
-- [Simulation and rendering](simulation-rendering.md) covers Arcade, batched
-  inference, and audio.
-- [Animation pipeline](animation-pipeline.md) covers regenerating the static
-  diagrams and the source-driven gameplay trace/animation workflow.
+This page follows that journey. You do not need to understand the source code
+to start; the links at each stop lead to the details.
+
+## One decision
+
+For each player, the game turns the current court state into seven normalized
+observations: information about the ball and paddles, including ball velocity.
+The player's neural network uses those observations to produce three signals.
+The effective action moves the paddle—or leaves it where it is—and the game
+advances its physics.
+
+```mermaid
+flowchart LR
+    A[Court state] --> B[Seven observations]
+    B --> C[Player's neural network]
+    C --> D[Left, stay, or right]
+    D --> E[Paddle and ball update]
+    E --> A
+```
+
+The signals are independently thresholded, not a vote for one action. Stay
+overrides the directions; otherwise conflicting or absent direction signals
+also leave the paddle still. The [neural network guide](neural-network.md)
+shows the network, inputs and action rules in detail.
+
+## Many games at once
+
+Each player has its own game area, or *play zone*. AI-Pong gathers observations
+from active zones and evaluates their networks together in a batch; the
+players still have separate networks and choose actions for their own games.
+The simulation then advances each zone.
+
+Rendered training shows one representative game and its dashboard, while the
+rest of the population continues playing. That representative is a display
+choice, not a promise that it is the fitness winner. Headless training uses
+the same simulation without a game window. See
+[simulation and rendering](simulation-rendering.md) for scheduling, physics
+and display details.
 
 ## Evolution loop
 
-`src.main` creates an initial population of `IndividualPlayer` instances and
-passes it to `GeneticAlgorithm` in `src/ga/ga_core/algorithm.py`. Each individual owns a
-neural network and one `PlayZone`. Every generation:
+When the generation's time budget ends, the games give way to a different
+question: which players should influence the next generation?
 
-1. The population plays for the configured generation duration; each player is
-   evaluated in its own simulation zone.
-2. Fitness is calculated and the population is ranked. The fitness winner is
-   checkpointed and tested on fresh validation scenarios (2 by default).
-3. Selection and reproduction produce the next population.
+1. **Score and rank.** Calculate each player's fitness from its gameplay
+   results. Fitness is a selection score, not a win rate.
+2. **Save and validate.** Save the fitness winner, then test it in fresh
+   scenarios. The checkpoint is written before validation; it is not
+   necessarily the best player across all generations.
+3. **Make the next population.** Select survivors, combine parent networks
+   through crossover, and mutate offspring. The new population plays another
+   generation.
 
-Rendered training advances through this lifecycle in one Arcade window and
-event loop. Updates perform bounded gameplay, fitness, or validation work so
-the window can continue drawing and processing close events. Closing it
-cancels an in-progress validation and prevents another generation from
-starting. Headless training runs the same simulation synchronously without a
-window.
+Validation is informational: its results do not affect selection or stop
+training. The default two scenarios are quick feedback, not strong evidence
+of reliability. A finite run finishes after its requested number of
+generations; otherwise the cycle continues until interrupted.
 
-The `src.ga.ga_core` package separates the training facade from rendered
-lifecycle, evolution, telemetry, and artifact-writing responsibilities.
-`GeneticAlgorithm` remains importable from both `src.ga` and
-`src.ga.ga_core`. Crossover helpers live in `src.ga.crossover`; their former
-`src.utils.functions` imports remain available.
+The [fitness guide](../fitness.md) explains scoring, and
+[selection, crossover and mutation](genetic-algorithm.md) follows reproduction
+in detail. To run the cycle yourself, start with the
+[first training walkthrough](../first-training-run.md).
+
+??? info "Where does this happen in the code?"
+    `Game` in `src/game.py` owns play zones and batches their observations
+    and actions. `GeneticAlgorithm` in `src/ga/ga_core/algorithm.py` manages
+    the population lifecycle, while `src/presentation.py` owns the Arcade
+    window and dashboard. The `src.ga.ga_core` package separates rendered
+    lifecycle, evolution, telemetry, and artifact-writing responsibilities.
+
+    Rendered training advances through bounded lifecycle updates in one
+    window. Closing it cancels an in-progress validation and prevents another
+    generation from starting. Headless training runs synchronously without a
+    window.
+
+    `GeneticAlgorithm` remains importable from both `src.ga` and
+    `src.ga.ga_core`. Crossover helpers live in `src.ga.crossover`; their
+    former `src.utils.functions` imports remain available.
 
 ## Python state migration
 
-Player scores and fitness details and validation results now use typed records
-rather than dictionaries. For example, use `player.scores.player` instead of
-`player.scores["Player"]`, and `result.win_rate` or
-`result.scenarios[0].player_score` for validation results. Fitness records
-are available after fitness is calculated. Use `as_dict()` on these records
-when the existing serialized field names are needed. Stored run artifacts,
-weight checkpoints, and version-one population snapshot records retain their
-existing formats; loading a population snapshot returns typed player state.
-Population snapshots are not a training-resume feature.
+??? info "For callers migrating from dictionary-based state"
+    Player scores, fitness details and validation results use typed records
+    rather than dictionaries. For example, use `player.scores.player` instead
+    of `player.scores["Player"]`, and `result.win_rate` or
+    `result.scenarios[0].player_score` for validation results. Fitness
+    records are available after fitness is calculated. Use `as_dict()` when
+    the existing serialized field names are needed.
 
-???+ tip "Population size and duration"
-   The default population is 200. Training continues until interrupted unless
-   `--generations` sets a limit.
+    Stored run artifacts, weight checkpoints, and version-one population
+    snapshot records retain their existing formats; loading a population
+    snapshot returns typed player state. Population snapshots are not a
+    training-resume feature.
+
+## Explore further
+
+- [Neural network](neural-network.md): the model and its inputs and actions.
+- [Genetic algorithm](genetic-algorithm.md): how networks produce offspring.
+- [Simulation and rendering](simulation-rendering.md): games, physics and
+  the dashboard.
+- [Animation pipeline](animation-pipeline.md): generated diagrams and the
+  available trace tooling for planned animations.

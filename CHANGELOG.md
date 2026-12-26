@@ -30,6 +30,9 @@ Notable project changes are recorded here. This changelog may not include every 
 
 ### Changed
 
+- Explain fitness with a worked example and optional formula details.
+- Split the training reference into focused guides and explain the
+  architecture through the journey from one decision to a generation.
 - Reorganize the documentation around reader goals and add a guided
   quickstart and first-training walkthrough for new users.
 - Retained the 7 → 10 → 8 → 3 Python network after a five-neuron experiment.

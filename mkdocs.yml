@@ -78,7 +78,11 @@ nav:
       - Your first training run: first-training-run.md
       - Documentation map: docs-overview.md
   - User guides:
-      - Training reference: training.md
+      - Training:
+          - Overview: training.md
+          - Configure and run: training/running.md
+          - Artifacts and playback: training/artifacts.md
+          - Validation and benchmarking: training/evaluation.md
       - Changing the network architecture: network-customization.md
       - Benchmark findings: benchmark-report.md
       - Web demo: web-demo.md
