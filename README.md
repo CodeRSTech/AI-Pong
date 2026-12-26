@@ -243,7 +243,7 @@ The existing demo GIF predates the current three-output policy.
 ## Website and documentation publishing
 
 The repository's GitHub Pages workflow publishes the project homepage at
-<https://coderstech.github.io/AI-Pong/> and the MkDocs site at
+<https://coderstech.github.io/AI-Pong/> and the documentation site at
 <https://coderstech.github.io/AI-Pong/docs/>. On pushes to `main` or manual
 dispatch, it builds the docs into `site/docs/`, adds the root `index.html`, and
 deploys both as one Pages artifact.
@@ -252,13 +252,17 @@ Before the first deployment, configure **Settings → Pages → Build and
 deployment → Source** to **GitHub Actions**. No cross-repository token is
 needed.
 
-To preview the docs locally, install the docs dependencies and serve the site
-from the repository root:
+To preview the docs locally with Python 3.11 or newer, install the docs
+dependencies and serve the site from the repository root:
 
 ```bash
 python -m pip install -r requirements-docs.txt
-python -m mkdocs serve
+python -m scripts.zensical_docs serve
 ```
+
+The preview watches documentation and Python source changes. The existing
+`python -m mkdocs serve` command remains available as a fallback, including on
+Python 3.10.
 
 Manual deployment builds only when dispatched from the `main` branch.
 

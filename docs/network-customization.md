@@ -103,11 +103,13 @@ pytest --cov=src --cov-report=term-missing
 After updating documentation or public docstrings, install the docs
 dependencies as described in
 [development setup](development/development.md#preview-the-documentation-site-locally).
-In PowerShell, replace the placeholder with a new, disposable output
-directory; MkDocs cleans that directory during the build:
+In PowerShell, replace the placeholders with distinct, new output directories.
+The Zensical adapter requires a new or empty directory; MkDocs cleans its
+output directory:
 
 ```powershell
-python -m mkdocs build --strict --site-dir "<new-output-directory>"
+python -m scripts.zensical_docs build --output-dir "<new-zensical-output>"
+python -m mkdocs build --strict --site-dir "<new-mkdocs-output>"
 ```
 
 Fix warnings instead of ignoring them.

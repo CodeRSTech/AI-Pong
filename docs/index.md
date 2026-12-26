@@ -1,5 +1,7 @@
 # Watch a population learn to play Pong
 
+<img class="landing-logo" src="logo/wide-logo.svg" alt="AI Pong — Evolutionary Algorithms">
+
 Imagine starting with a room full of Pong players who have never seen the game.
 Each player has a small neural network that decides how to move its paddle.
 After a generation of games, AI-Pong scores the players and uses selection,

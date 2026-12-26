@@ -50,15 +50,15 @@ algorithm to play Pong, rendered with Arcade. Read this before making changes.
   `diagnose_checkpoints.py` (seeded checkpoint diagnosis),
   `analyze_movement.py` (legacy winner movement analysis),
   `gameplay_scenes.py` (Manim scene definitions — no CLI render entry point
-  exists yet), `docs_reference.py` (MkDocs hook that generates the API
-  reference from docstrings).
+  exists yet), `docs_reference.py` (MkDocs hook and API-page generator),
+  and `zensical_docs.py` (Zensical build and live-preview adapter).
 - `tests/` — pytest suite, one file per area; `conftest.py` seeds Python,
   NumPy, and PyTorch RNGs before every test.
-- `docs/` — MkDocs (Material theme) site. `docs/architecture/` and
+- `docs/` — Zensical documentation site with a MkDocs fallback. `docs/architecture/` and
   `docs/development/` are split into topic pages; keep `mkdocs.yml`'s `nav`
   in sync with any page you add, move, or rename.
 - `index.html` + `assets/` — the static GitHub Pages homepage with the
-  in-browser model demo (separate from the MkDocs site, deployed together).
+  in-browser model demo (separate from the docs site, deployed together).
 
 ## Conventions to follow
 
@@ -186,8 +186,8 @@ pytest --cov=src --cov-report=term-missing
 ```
 
 If you change documentation, `mkdocs.yml`, navigation, or public Python
-docstrings/types used by the API reference, run the strict docs build
-(requires `requirements-docs.txt`). Treat every MkDocs/mkdocstrings/Griffe
+docstrings/types used by the API reference, run both strict docs builds
+(requires `requirements-docs.txt` and Python 3.11+ for Zensical). Treat every Zensical/MkDocs/mkdocstrings/Griffe
 warning as a failure: fix malformed docstrings, missing documented parameter
 types, broken links, and navigation warnings instead of suppressing or
 discounting them as pre-existing. Use a separate output directory so a local
@@ -195,7 +195,8 @@ preview server's files are not disturbed. CI also runs a strict docs build:
 
 ```bash
 python -m pip install -r requirements-docs.txt
-mkdocs build --strict --site-dir /tmp/site
+python -m scripts.zensical_docs build --output-dir /tmp/zensical-site
+mkdocs build --strict --site-dir /tmp/mkdocs-site
 ```
 
 Some tests are platform-gated and will skip rather than fail: the deployment
@@ -203,7 +204,7 @@ script tests (`tests/test_docs_deployment*.py`) require Bash and skip on
 Windows; browser-parity tests (`tests/test_web_demo.py`) skip when no
 Chromium-family browser is available. CI (`.github/workflows/ci.yml`) runs
 the full test matrix (Ubuntu + Windows, Python 3.10 + 3.12) plus a `docs`
-job; `.github/workflows/docs.yml` builds and deploys the MkDocs site and the
+job; `.github/workflows/docs.yml` builds and deploys the Zensical site and the
 static homepage to GitHub Pages on pushes to `main`.
 
 ## Documentation

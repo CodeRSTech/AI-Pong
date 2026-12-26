@@ -1,0 +1,35 @@
+:root {
+  --md-text-font: "Segoe UI";
+  --md-code-font: "Cascadia Code";
+}
+
+.md-typeset h1,
+.md-typeset h2 {
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.md-typeset .landing-logo {
+  display: block;
+  width: min(100%, 34rem);
+  height: auto;
+  margin: 0 0 1.5rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.6rem;
+}
+
+.md-typeset #your-first-steps + ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.8rem;
+  padding: 0;
+  list-style: none;
+}
+
+.md-typeset #your-first-steps + ol > li {
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-top: 0.2rem solid var(--md-accent-fg-color);
+  border-radius: 0.4rem;
+}

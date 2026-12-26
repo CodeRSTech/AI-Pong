@@ -4,7 +4,11 @@ Notable project changes are recorded here. This changelog may not include every 
 
 ## Unreleased
 
-No unreleased changes.
+### Changed
+
+- Refresh the documentation with Zensical's modern theme and project branding,
+  while retaining the existing API reference URLs and a MkDocs fallback.
+  Zensical requires Python 3.11 or newer; MkDocs remains available on 3.10.
 
 ## 2.3.0 - 2026-12-26
 

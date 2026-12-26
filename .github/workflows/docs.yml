@@ -33,7 +33,7 @@ jobs:
       - name: Build documentation
         run: |
           export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
-          mkdocs build --site-dir site/docs
+          python -m scripts.zensical_docs build --output-dir site/docs
 
       - name: Assemble Pages artifact
         run: |

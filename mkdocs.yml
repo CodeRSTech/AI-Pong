@@ -6,6 +6,9 @@ repo_name: CodeRSTech/AI-Pong
 theme:
   name: material
   custom_dir: overrides
+  logo: logo/logo.svg
+  favicon: logo/logo.svg
+  font: false
   features:
     - navigation.tabs
     - navigation.sections
@@ -19,13 +22,14 @@ theme:
         name: Switch to light mode
     - scheme: default
       primary: teal
-      accent: blue
+      accent: teal
       toggle:
         icon: material/brightness-4
         name: Switch to dark mode
 
 extra_css:
   - stylesheets/reference.css
+  - stylesheets/theme.css
 
 extra_javascript:
   - javascripts/mathjax.js

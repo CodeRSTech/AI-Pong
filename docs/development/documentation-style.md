@@ -6,16 +6,16 @@ Match them when adding or editing pages instead of introducing a new style.
 ## Structure and navigation
 
 - Every page is reachable from `mkdocs.yml`'s `nav`. When you add a page,
-  add it to the nav in the same change; `mkdocs build --strict` (run
-  locally before opening a documentation PR, see
-  [development](development.md)) fails on files outside the nav or on
-  broken internal links.
+  add it to the nav in the same change. Run the strict Zensical and MkDocs
+  builds described in [development](development.md) to catch broken links
+  and navigation warnings.
 - Group related pages into folders (`architecture/`, `development/`,
   `releases/`) with a landing `index.md` or topic-named files, rather than one
   long page. Cross-link between them with relative Markdown links
   (`[text](../other-folder/page.md)`), not absolute site URLs.
 - The API reference under `reference/api/` (nav label "API Reference") is generated at
-  build time by `scripts/docs_reference.py` from docstrings in `src/`. Do not
+  build time from docstrings in `src/`. `scripts/docs_reference.py` supplies
+  the MkDocs hook and `scripts/zensical_docs.py` stages the pages for Zensical. Do not
   hand-edit those pages or add files under `docs/api/` or `docs/reference/`;
   edit the source docstrings instead.
 

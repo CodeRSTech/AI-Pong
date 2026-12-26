@@ -37,6 +37,10 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install documentation dependencies
-        run: pip install -r requirements-docs.txt
-      - name: Build docs
-        run: mkdocs build --strict --site-dir /tmp/site
+        run: pip install pytest -r requirements-docs.txt
+      - name: Test documentation adapter
+        run: pytest --noconftest -q tests/test_zensical_docs.py
+      - name: Build Zensical docs
+        run: python -m scripts.zensical_docs build --output-dir /tmp/site
+      - name: Build MkDocs fallback
+        run: mkdocs build --strict --site-dir /tmp/mkdocs-site

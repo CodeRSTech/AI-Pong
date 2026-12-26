@@ -77,6 +77,8 @@ silently producing a broken or unsafe page: on a reserved-path collision
 between a generated API page and a real doc, on a missing `API Reference`
 navigation entry, and on an API-asset reference that uses a backslash,
 absolute path, or `..` traversal segment.
+The Zensical adapter validates these inputs when staging the same pages and
+rejects nonempty build-output directories rather than overwriting them.
 
 ## Why this matters for changes here
 

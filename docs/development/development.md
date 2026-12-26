@@ -39,11 +39,9 @@ Windows, and the browser-parity tests in `tests/test_web_demo.py` skip
 explicitly when no Chromium-family browser is available (override the
 executable with `PONG_TEST_BROWSER`).
 
-CI also includes a `docs` job that builds the MkDocs site with
-`mkdocs build --strict`. Run the same check locally after changing
-documentation or API docstrings: it fails on malformed docstrings, missing
-documented parameter types, dangling internal links, and navigation warnings.
-Fix warnings instead of suppressing them.
+CI also builds the Zensical site and the MkDocs fallback in strict mode. Run
+both checks locally after changing documentation or API docstrings. Fix
+warnings instead of suppressing them.
 
 ## Run training
 
@@ -97,20 +95,32 @@ python -m scripts.export_web_model --checkpoint assets/model.pt --output assets/
 
 ## Preview the documentation site locally
 
-Install the docs-only dependencies from `requirements-docs.txt` (kept
+Use Python 3.11 or newer for Zensical. Install the docs-only dependencies
+from `requirements-docs.txt` (kept
 separate from the runtime `requirements.txt` so building the site does not
 require installing PyTorch, Arcade, or any other runtime dependency):
 
 ```bash
 python -m pip install -r requirements-docs.txt
-mkdocs serve
+python -m scripts.zensical_docs serve
 ```
 
-`mkdocs serve` watches `src/` as well as `docs/`, because the API reference
-pages under `reference/api/` are generated from source docstrings by
-`scripts/docs_reference.py`. Before opening a pull request that changes
-documentation, run `mkdocs build --strict` locally to catch broken links or
-navigation entries before CI does.
+The preview watches `src/`, `docs/`, `overrides/`, and `mkdocs.yml`. Zensical
+does not run MkDocs hooks, so the adapter stages a temporary project and uses
+`scripts/docs_reference.py` to generate the same API pages. Stop it with
+Ctrl+C. For the MkDocs fallback, including on Python 3.10, use
+`python -m mkdocs serve`.
+
+Before opening a pull request, run both strict builds from the repository
+root. Replace the placeholders with distinct, new or empty output directories:
+
+```powershell
+python -m scripts.zensical_docs build --output-dir "<new-zensical-output>"
+python -m mkdocs build --strict --site-dir "<new-mkdocs-output>"
+```
+
+The Zensical adapter refuses a nonempty output directory; MkDocs cleans its
+output directory. Both builds require the documentation dependencies.
 
 For where training time goes and how to profile it, see
 [training performance](performance.md).
