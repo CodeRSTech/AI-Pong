@@ -32,7 +32,7 @@ the authoritative description and argument validation.
 | `--speed` | `2.5` | Update-rate and paddle speed multiplier. |
 | `--steps-per-frame` | `15` | Normal-time ticks per rendered update. |
 | `--torch-threads` | `1` | PyTorch CPU intra-op threads. |
-| `--validation-games` | `2` | Fresh elite-validation scenarios per generation. |
+| `--validation-games` | `2` | Fresh scenarios per tested player per generation. |
 | `--difficulty` | `7.5` | Serve difficulty from 0 to 10. |
 | `--fitness` | `score-priority` | Select `score-priority` or `legacy`. |
 | `--no-verbose-logs` | off | Disable per-individual and GA lineage artifacts. |
@@ -145,12 +145,14 @@ remain visible when the court score is hidden.
 ## Rendered generation lifecycle
 
 `python -m src.main` keeps one Arcade window open while it moves through
-generation gameplay, fitness and checkpointing, the elite's configured visible
-validation scenarios, selection, and reproduction. The window shows the
+generation gameplay, training fitness, pooled validation, checkpointing,
+selection, and reproduction. The window shows the
 current generation and phase; during validation it also shows scenario
 progress, the live score, and the accumulated win/loss/tie record. Closing the
 window interrupts the run without launching another generation. A finite
 `--generations` limit leaves the window open with a completion status.
+During pooled validation, the window displays the first training-ranked
+candidate; the player number, live score and record refer to that candidate.
 
 Validation advances in fixed-delta batches so the rendered suite uses the same
 scenario setup, timing, and metrics as headless validation without blocking
@@ -173,8 +175,7 @@ files.
 
 You can close it earlier or omit `--generations` for an unbounded run.
 Closing during gameplay or validation leaves the current generation
-incomplete. Checkpoints and metrics are saved before validation, so a
-checkpoint alone does not mean validation finished.
+incomplete. New checkpoints and metrics are saved after validation finishes.
 
 After the window **and training process have stopped**, evaluate only the
 fully validated prefix with a different seed and a new output directory:
@@ -189,8 +190,9 @@ checks for changes during evaluation, but cannot prove a process is stopped.
 It checks metrics, validation summaries, scenario counts and checkpoints;
 malformed or inconsistent data fail instead of being silently skipped.
 
-The report gives configured and fully validated generation counts and excludes
-at most one generation whose metrics were written before validation finished.
+The report gives configured and fully validated generation counts. For older
+runs it also excludes at most one generation whose metrics were written
+before validation finished.
 A run with no fully validated generation cannot yet be assessed. The report's
 `complete.json` means **the evaluation finished**, not that training reached
 its configured limit; `provenance.json` records that source completion is

@@ -68,10 +68,10 @@ comparable across the policy change, but checkpoint shapes are unchanged.
 ## Validation target
 
 ???+ tip "Use a larger validation suite for assessment"
-    Use `--validation-games 20` or more when assessing an elite's reliability.
-    The default of 2 is for quick feedback; a green indicator from such a
-    small suite is not robust evidence. Larger suites take longer, especially
-    when rendered, and cannot guarantee performance on every scenario.
+    The default of 2 is quick feedback, not robust evidence of reliability.
+    Training validation influences selection, so assess a checkpoint using
+    the separately seeded benchmark below. Larger suites take longer and
+    cannot guarantee performance on every scenario.
 
 For example, choose either rendered or headless training. Without
 `--generations`, each command runs until stopped:
@@ -81,18 +81,25 @@ python -m src.main --validation-games 20
 python -m src.train --validation-games 20
 ```
 
-Each generation's elite is tested in two fresh scenarios by default in both
-training modes. Choose `--validation-games 20`, or another positive count,
-for a larger suite. Scenarios vary ball and paddle positions, ball direction,
-and duration from 6–18 seconds. Both paddles use the training `PADDLE_WIDTH`
-setting, 80 pixels by default; edit `src/variables.py` to change it for new
-runs. Tester playback uses the saved width when available.
+Each generation tests the top 10% of players by training fitness, at least
+one, on two fresh scenarios each by default in both training modes. Players
+run in separate zones concurrently and share initial scenarios and seeded
+serve sequences. Choose `--validation-games 20`, or another positive count,
+for more games per player. Scenarios vary ball and paddle positions, ball
+direction, and duration from 6–18 seconds. Both paddles use the training
+`PADDLE_WIDTH` setting, 80 pixels by default; edit `src/variables.py` to
+change it for new runs. Tester playback uses the saved width when available.
 
 The target is at least 95% wins and 90% CPU shutouts. With two games, both
 must be wins and CPU shutouts, and the small sample provides limited evidence
 of reliability. Reaching the target is recorded and shown in green in the
-rendered window. Validation is informational: it does not affect fitness
-ranking or selection.
+rendered window. Validation also contributes a bonus to selection fitness:
+the average of win rate and shutout rate times 10% of the population's
+training-fitness range. If every training fitness is identical, the maximum
+bonus is 10% of the absolute tied fitness, or 0.1 if it is zero. Untested
+players receive no bonus. The combined score determines the checkpointed
+winner and breeding. Since selection uses these results, they are not an
+independent assessment.
 
 Results from the earlier validation policy are not directly comparable.
 Current run settings and scenario records contain the actual width;

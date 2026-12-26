@@ -32,6 +32,7 @@ it's seeing how a population of different strategies changes over time.
 | Understand how players are scored | [Fitness functions](fitness.md) |
 | Change the code or contribute | [Development setup](development/development.md) |
 | Look up a Python component | [API reference](reference/api/index.md) |
+| Upgrade or check compatibility | [2.3.0 release notes](releases/2.3.0.md) |
 
 Looking for something else? The [documentation map](docs-overview.md) points
 to the rest of the site.

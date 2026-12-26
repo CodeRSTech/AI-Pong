@@ -56,6 +56,34 @@ def test_tester_warns_when_explicit_difficulty_differs(tmp_path, monkeypatch, sa
     assert any("7.5 overrides" in warning and "4" in warning for warning in warnings)
 
 
+def test_tester_paddle_width_override_applies_to_both_paddles(tmp_path, monkeypatch, saved_settings):
+    settings_path = tmp_path / "settings.json"
+    original = json.dumps(saved_settings)
+    settings_path.write_text(original, encoding="utf-8")
+    checkpoint = tmp_path / "elite_model.pt"
+    IndividualPlayer().neural_net.save_weights(checkpoint)
+    warnings = []
+    games = []
+    monkeypatch.setattr(tester.logger, "warning", lambda message, *args: warnings.append(message.format(*args)))
+    monkeypatch.setattr(Game, "start", lambda self: games.append(self))
+
+    assert tester.main(["--checkpoint", str(checkpoint), "--paddle-width", "140", "--no-sound"]) == 0
+
+    zone = games[0].zones[0]
+    assert zone.ai_paddle.width == zone.cpu_paddle.width == 140
+    assert any("paddle width" in warning and "95" in warning and "140" in warning for warning in warnings)
+    assert settings_path.read_text(encoding="utf-8") == original
+
+
+@pytest.mark.parametrize("width", ["0", "-1", "nan", "inf", "477"])
+def test_tester_rejects_invalid_paddle_width(tmp_path, saved_settings, width):
+    (tmp_path / "settings.json").write_text(json.dumps(saved_settings), encoding="utf-8")
+    checkpoint = tmp_path / "elite_model.pt"
+    IndividualPlayer().neural_net.save_weights(checkpoint)
+    with pytest.raises(SystemExit):
+        tester.main(["--checkpoint", str(checkpoint), "--paddle-width", width])
+
+
 def test_tester_uses_the_settings_of_the_automatically_selected_checkpoint(tmp_path, monkeypatch, saved_settings):
     run = tmp_path / "20261225"
     run.mkdir()

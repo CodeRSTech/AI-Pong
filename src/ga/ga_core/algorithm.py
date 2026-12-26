@@ -55,6 +55,7 @@ class GeneticAlgorithm:
         "movement_expected_moves", "movement_fraction", "movement_weight", "winning_streak_score", "pre_multiplier_sum",
         "score_ratio_multiplier", "victory_bonus_multiplier", "move_bonus_share",
         "had_negative_pre_multiplier", "fitness",
+        "validation_bonus", "selection_fitness",
     )
 
     def __init__(
@@ -179,6 +180,9 @@ class GeneticAlgorithm:
                 paddle_width_range_pixels=[self.paddle_width, self.paddle_width],
                 win_rate_target=self.validator.win_rate_target,
                 shutout_rate_target=self.validator.shutout_rate_target,
+                pool_fraction=self.elite_factor,
+                bonus_fraction=0.1,
+                policy_version=1,
             ),
         )
         self._artifacts.write_settings(configuration)
@@ -260,18 +264,72 @@ class GeneticAlgorithm:
             player.age += 1
 
     def _calculate_fitness(self) -> None:
-        """Calculate, rank, record, and checkpoint the current generation."""
+        """Calculate training fitness, validate the pool, and select its winner."""
         logger.info("Calculating fitness...")
         for player in self.population:
             player.calculate_fitness(self.fitness_variant, movement_bonus_weight=self._movement_bonus_weight)
 
+        candidates = self._validation_candidates()
+        results = self.validator.evaluate_pool(candidates, self.generation)
+        self._finish_pool_validation(candidates, results)
+
+    def _validation_candidates(self) -> list[IndividualPlayer]:
+        """Return the top training-ranked players to evaluate."""
+        if not self.population:
+            raise RuntimeError("Cannot validate an empty population.")
+        self.population.sort(key=lambda player: player.scores.fitness, reverse=True)
+        count = max(1, int(len(self.population) * self.elite_factor))
+        logger.debug("Selected {} of {} players for pooled validation.", count, len(self.population))
+        return self.population[:count]
+
+    def _finish_pool_validation(
+        self, candidates: list[IndividualPlayer], results: list[ValidationResult],
+    ) -> None:
+        """Apply complete validation results and persist the combined ranking."""
+        if not candidates or len(candidates) != len(results):
+            raise ValueError("Pooled validation results must match the candidate count.")
+        population_ids = {id(player) for player in self.population}
+        candidate_ids = {id(player) for player in candidates}
+        if len(candidate_ids) != len(candidates) or not candidate_ids.issubset(population_ids):
+            raise ValueError("Pooled validation candidates must be unique population members.")
+        values = [player.scores.fitness for player in self.population]
+        if not values or not all(math.isfinite(value) for value in values):
+            raise ValueError("Pooled validation requires finite population fitness values.")
+        score_range = max(values) - min(values)
+        maximum_bonus = 0.1 * (score_range if score_range else abs(values[0]) or 1.0)
+        if not math.isfinite(maximum_bonus):
+            raise ValueError("Pooled validation fitness range must be finite.")
+        records = []
+        for player, result in zip(candidates, results):
+            if (result.generation != self.generation or result.games != self.validator.games
+                    or len(result.scenarios) != self.validator.games):
+                raise ValueError("Cannot apply an incomplete pooled validation suite.")
+            if not (0 <= result.win_rate <= 1 and 0 <= result.shutout_rate <= 1):
+                raise ValueError("Pooled validation rates must be between zero and one.")
+            training_fitness = player.scores.fitness
+            bonus = maximum_bonus * (result.win_rate + result.shutout_rate) / 2
+            if not math.isfinite(training_fitness + bonus):
+                raise ValueError("Pooled validation selection fitness must be finite.")
+            records.append({
+                "uid": str(player.uid), "training_fitness": training_fitness,
+                "validation_bonus": bonus, "selection_fitness": training_fitness + bonus,
+                "validation": result.as_dict(),
+            })
+        for player, record in zip(candidates, records):
+            player.scores.fitness = record["selection_fitness"]
+            logger.trace("Pool candidate {}: wins={:.1%}, shutouts={:.1%}, training={}, bonus={}, selection={}.",
+                         player.uid, record["validation"]["win_rate"], record["validation"]["shutout_rate"],
+                         record["training_fitness"], record["validation_bonus"],
+                         record["selection_fitness"])
         self._finish_fitness_calculation()
-        logger.info("Evaluating generation {} elite on fresh scenarios.", self.generation)
-        result = self.validator.evaluate(self.population[0], self.generation)
-        self._record_validation(result)
+        winner_index = next(index for index, player in enumerate(candidates) if player is self.population[0])
+        self._artifacts.append_pool_validation(self.generation, records)
+        logger.debug("Selected pool candidate {} with combined fitness {}.",
+                     records[winner_index]["uid"], records[winner_index]["selection_fitness"])
+        self._record_validation(results[winner_index])
 
     def _finish_fitness_calculation(self) -> None:
-        """Rank and persist an evaluated population before its elite validation."""
+        """Rank and persist the evaluated population and its current winner."""
         self.population.sort(key=lambda player: player.scores.fitness, reverse=True)
         if not self.population:
             raise RuntimeError("Cannot calculate fitness for an empty population.")

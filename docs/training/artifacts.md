@@ -19,17 +19,19 @@ specified with `--output-dir`. Look there for:
 
 - `settings.json` and `metrics.csv`: settings and generation metrics.
 - `validation.csv` and `validation_scenarios.jsonl`: validation summaries
-  and individual scenarios.
+  and individual scenarios for the combined-fitness winner.
+- `validation_pool.jsonl`: each tested player's raw fitness, bonus, combined
+  selection fitness, and complete scenario results.
 - `elite_model.pt` and top-player checkpoints under `checkpoints/`: saved
   models.
 - `fitness_calibration.jsonl`: score-priority calibration, written even
   with verbose logging disabled.
 
 Metrics and generation checkpoints, including `elite_model.pt`, are saved
-after fitness ranking but **before validation**. The elite file is overwritten
-with each generation's fitness winner; it is not the best-ever model and may
-not pass validation. Validation records are appended only after the entire
-scenario suite finishes.
+after the pooled validation suite and combined-fitness ranking. An interrupted
+suite does not apply partial results or produce a new generation checkpoint.
+The elite file is overwritten with each generation's combined-fitness winner;
+it is not the best-ever model and may not meet the validation target.
 
 ??? info "Historical artifact formats"
     The [1.4.0 release notes](../releases/1.4.0.md#run-directory-and-artifact-formats)
@@ -54,7 +56,8 @@ policy.
     use, removal stages, and the next population. The summary includes
     stationary players, score and fitness distributions, and counts of
     fresh players and offspring created and retained. `individuals.csv`
-    contains the complete score and fitness breakdown.
+    contains the training fitness breakdown in `fitness`, plus
+    `validation_bonus` and the combined `selection_fitness`.
 
 ### Comparing AI and CPU movement
 
@@ -121,7 +124,7 @@ validation results.
     `individuals.csv` has one row per individual per completed fitness calculation, with zero-based rank. Its exact columns are:
 
     ```text
-    generation,rank,uid,origin,source_uid,parent_1_uid,parent_2_uid,crossover_cut_start,crossover_cut_end,age,player_score,cpu_score,score_gap,score_ratio,player_hits,cpu_hits,hits_ratio,hit_streak,winning_streak,left_moves,right_moves,total_moves,moves_ratio,normal_ticks,physical_steps,serves_total,serves_unsaveable_ai,serves_unsaveable_cpu,cpu_moves,fitness_variant,gap_score,cpu_preference,tie_budget,hits_score,hits_streak_score,move_bonus,movement_baseline_rate,movement_expected_moves,movement_fraction,movement_weight,winning_streak_score,pre_multiplier_sum,score_ratio_multiplier,victory_bonus_multiplier,move_bonus_share,had_negative_pre_multiplier,fitness
+    generation,rank,uid,origin,source_uid,parent_1_uid,parent_2_uid,crossover_cut_start,crossover_cut_end,age,player_score,cpu_score,score_gap,score_ratio,player_hits,cpu_hits,hits_ratio,hit_streak,winning_streak,left_moves,right_moves,total_moves,moves_ratio,normal_ticks,physical_steps,serves_total,serves_unsaveable_ai,serves_unsaveable_cpu,cpu_moves,fitness_variant,gap_score,cpu_preference,tie_budget,hits_score,hits_streak_score,move_bonus,movement_baseline_rate,movement_expected_moves,movement_fraction,movement_weight,winning_streak_score,pre_multiplier_sum,score_ratio_multiplier,victory_bonus_multiplier,move_bonus_share,had_negative_pre_multiplier,fitness,validation_bonus,selection_fitness
     ```
 
     The decomposition is captured from the fitness calculation and matches the display. Columns not applicable to a variant are empty; `settings.json` and each row identify the variant. Historical rows have a different schema. See [fitness](../fitness.md) for formulas and calibration. `normal_ticks` and `physical_steps` distinguish timeout ticks from a zone's fast-forwarded decisions. The initial ball counts as one serve; each unsaveable counter covers only serves directed at that paddle.

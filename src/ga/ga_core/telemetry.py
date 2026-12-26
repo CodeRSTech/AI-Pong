@@ -66,6 +66,8 @@ class IndividualTelemetry:
             "movement_weight": self.movement_weight if self.fitness_variant == FitnessVariant.SCORE_PRIORITY else None,
             **(zone.as_dict() if zone is not None else {}),
             **decomposition.as_dict(),
+            "validation_bonus": scores.fitness - decomposition.fitness,
+            "selection_fitness": scores.fitness,
         }
 
 

@@ -169,6 +169,7 @@ class _PongWindow(arcade.Window):
             wins, losses, ties = game.validation_record
             detail = (
                 f"Scenario {game.validation_scenario}/{game.validation_count}  "
+                f"Player 1/{game.num_zones}  "
                 f"Score {game.training_scores.player}-"
                 f"{game.training_scores.cpu}  "
                 f"W/L/T {wins}/{losses}/{ties}"
@@ -202,10 +203,9 @@ class _PongWindow(arcade.Window):
         arcade.draw_circle_outline(
             center_x, height / 2, min(width, height) * 0.12, ARENA_LINE, 2
         )
-        # Use short dashes instead of a solid divider to match the court's center mark.
-        for y in range(12, height, 24):
+        for x in range(12, width, 24):
             arcade.draw_line(
-                center_x, y, center_x, min(y + 12, height), ARENA_LINE, 2
+                x, height / 2, min(x + 12, width), height / 2, ARENA_LINE, 2
             )
 
     def on_update(self, delta_time: float):
@@ -430,20 +430,17 @@ class _PongWindow(arcade.Window):
         for t in self._text_cache.get("in_labels", []):
             t.draw()
 
-        flash_on = (int(self.time_running * 5) % 2) == 0
         for i, (x, y) in enumerate(layers_positions[-1]):
             if i < len(self._text_cache.get("out_labels", [])):
                 is_active = (active_out_idx == i)
                 if is_active:
-                    bg_col = (255, 235, 100) if flash_on else (255, 180, 60)
-                    txt_col = (20, 20, 20) if flash_on else (0, 0, 0)
                     pad_w, pad_h = 60, 24
                     left = x + label_margin
                     right = left + pad_w
                     bottom = y - pad_h / 2
                     top = y + pad_h / 2
-                    arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, bg_col)
-                    self._text_cache["out_labels"][i].color = txt_col
+                    arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, (*PLAYER_ACCENT, 45))
+                    self._text_cache["out_labels"][i].color = PLAYER_ACCENT
                 else:
                     self._text_cache["out_labels"][i].color = TEXT_MUTED
                 self._text_cache["out_labels"][i].draw()

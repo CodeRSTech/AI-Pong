@@ -6,7 +6,7 @@
 
 AI-Pong uses a genetic algorithm to evolve neural networks that play Pong. Each generation evaluates a population in parallel with batched PyTorch inference; Arcade displays the current population's representative game and network.
 
-**Documentation:** [AI-Pong homepage](https://coderstech.github.io/AI-Pong/) | [Read the AI-Pong docs](https://coderstech.github.io/AI-Pong/docs/) | [Compatibility and migration](docs/releases/2.1.0.md)
+**Documentation:** [AI-Pong homepage](https://coderstech.github.io/AI-Pong/) | [Read the AI-Pong docs](https://coderstech.github.io/AI-Pong/docs/) | [Compatibility and migration](docs/releases/2.3.0.md)
 
 ![AI-Pong demo](assets/demo.gif)
 
@@ -109,9 +109,9 @@ fictional causal chain. This combined clip is planned, not delivered.
 
 A separate future clip will explain one recorded training generation in source
 order: initial population creation; one play zone per individual; batched
-inference during parallel evaluation; fitness components and ranking; checkpoint
-and metrics writes before elite validation; fresh randomized validation and its
-informational success signal; elite duplication and probabilistic selection;
+inference during parallel evaluation; fitness components and ranking; fresh
+pooled validation and its selection bonus; checkpoint and metrics writes;
+elite duplication and probabilistic selection;
 population restoration; mating-pool construction; independent crossover cuts;
 offspring mutation and replacement; and the next generation. Recorded
 run/generation artifacts will supply displayed numbers; purely conceptual
@@ -166,9 +166,9 @@ Run headless training with periodic progress output:
 python -m src.train
 ```
 
-Both commands train continuously until interrupted by `Ctrl+C`; use `--generations` to set a limit. Each generation validates its elite on 2 fresh scenarios by default; use `--validation-games 20` for a larger suite. The rendered runner shows a green border once an elite wins at least 95% of scenarios and shuts out the CPU in at least 90%; training continues after that target is reached. With only 2 scenarios, both must be wins and CPU shutouts; this small sample is not strong evidence of general reliability.
+Both commands train continuously until interrupted by `Ctrl+C`; use `--generations` to set a limit. Each generation tests its top 10% on 2 fresh scenarios per player by default; use `--validation-games 20` for a larger suite. Validation contributes a bounded bonus to selection fitness. The rendered runner shows a green border once the selected player wins at least 95% of scenarios and shuts out the CPU in at least 90%; training continues after that target is reached. With only 2 scenarios, both must be wins and CPU shutouts; this small sample is not strong evidence of general reliability.
 
-**For a more informative reliability assessment, use `--validation-games 20` or higher** with either training command. The default of 2 prioritizes quick developmental feedback; larger suites take longer, particularly when rendered.
+For a more informative reliability assessment, evaluate checkpoints on a separately seeded [benchmark](docs/training/evaluation.md#headless-learning-benchmark). Training validation influences selection and is not an independent holdout.
 
 To watch a saved elite model, run:
 

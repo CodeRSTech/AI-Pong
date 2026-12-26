@@ -11,7 +11,7 @@ answer. If this is your first visit, start with the [quickstart](quickstart.md).
 | How can I change the network? | [Changing the network architecture](network-customization.md) |
 | What have experiments actually shown? | [Benchmark findings](benchmark-report.md) |
 | How do I work on the project or its documentation? | [Development](development/development.md) and [documentation style](development/documentation-style.md) |
-| What changed between versions? | [Compatibility and migration](releases/2.1.0.md) and the release notes |
+| What changed between versions? | [Compatibility and migration](releases/2.3.0.md) and the release notes |
 | Where is the Python API? | [API reference](reference/api/index.md), generated from source docstrings |
 
 The [roadmap](ROADMAP.md) covers future directions, while the

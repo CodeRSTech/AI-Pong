@@ -140,12 +140,12 @@ def test_progress_tracks_gameplay_and_each_validation_scenario():
     assert _display_progress(game) == ("Generation gameplay", 1.0)
     game.training_phase = "Fitness and checkpoints"
     assert _display_progress(game) == ("Fitness and checkpoints", None)
-    game.configure_epoch([IndividualPlayer()], timeout=4, phase="Elite validation",
+    game.configure_epoch([IndividualPlayer()], timeout=4, phase="Pool validation",
                          validation_scenario=1, validation_count=2)
     assert _display_progress(game) == ("Validation 1/2", 0.0)
     game.time_running = 2
     assert _display_progress(game) == ("Validation 1/2", 0.5)
-    game.configure_epoch([IndividualPlayer()], timeout=8, phase="Elite validation",
+    game.configure_epoch([IndividualPlayer()], timeout=8, phase="Pool validation",
                          validation_scenario=2, validation_count=2)
     assert _display_progress(game) == ("Validation 2/2", 0.0)
     game.training_phase = "Selection"

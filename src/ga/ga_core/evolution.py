@@ -43,6 +43,8 @@ def select_survivors(
         favourable_factor = (player_score - min_score) / score_range if score_range > 0 else 0.1
         draw = random.random()
         selected = draw < favourable_factor
+        logger.trace("Selection rank={} uid={} fitness={} probability={} draw={} retained={}.",
+                     rank, player.uid, player_score, favourable_factor, draw, selected)
         if telemetry is not None:
             telemetry.record_selection(player, rank, favourable_factor, draw, selected, num_elites)
         if selected:
@@ -53,6 +55,8 @@ def select_survivors(
 
     if telemetry is not None:
         telemetry.record_cull(elites, len(population), retained, len(survivors))
+    logger.debug("Selection retained {} players and created {} elite copies.",
+                 retained, len(elites) * 3)
     return survivors
 
 

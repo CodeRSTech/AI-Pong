@@ -50,16 +50,16 @@ question: which players should influence the next generation?
 
 1. **Score and rank.** Calculate each player's fitness from its gameplay
    results. Fitness is a selection score, not a win rate.
-2. **Save and validate.** Save the fitness winner, then test it in fresh
-   scenarios. The checkpoint is written before validation; it is not
-   necessarily the best player across all generations.
+2. **Validate and save.** Test the top 10% on fresh scenarios and add a
+   bounded bonus for wins and shutouts. Save the combined-fitness winner;
+   it is not necessarily the best player across all generations.
 3. **Make the next population.** Select survivors, combine parent networks
    through crossover, and mutate offspring. The new population plays another
    generation.
 
-Validation is informational: its results do not affect selection or stop
-training. The default two scenarios are quick feedback, not strong evidence
-of reliability. A finite run finishes after its requested number of
+Validation affects selection but does not stop training. The default two
+scenarios are quick feedback, not strong evidence of reliability; use a
+separately seeded benchmark for assessment. A finite run finishes after its requested number of
 generations; otherwise the cycle continues until interrupted.
 
 The [fitness guide](../fitness.md) explains scoring, and

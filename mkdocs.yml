@@ -104,6 +104,7 @@ nav:
   - Reference & releases:
       - Roadmap: ROADMAP.md
       - Releases:
+          - 2.3.0: releases/2.3.0.md
           - 2.1.0: releases/2.1.0.md
           - 2.0.0: releases/2.0.0.md
           - 1.4.0: releases/1.4.0.md

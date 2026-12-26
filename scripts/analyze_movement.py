@@ -84,13 +84,18 @@ def analyze_movement(run_dir: Path) -> dict:
     if not isinstance(validation, dict):
         raise ValueError("Run settings must describe validation.")
     games = _number(validation.get("games"), "validation games", positive=True)
+    policy_version = validation.get("policy_version")
+    if policy_version is not None and (type(policy_version) is not int or policy_version != 1):
+        raise ValueError("Unsupported validation policy version.")
+    pooled = policy_version == 1
+    fitness_column = "selection_fitness" if pooled else "fitness"
 
     metrics = _csv_rows(paths["metrics.csv"], {"generation", "best_fitness", "player_score", "cpu_score"})
     summaries = _csv_rows(paths["validation.csv"], {"generation", "games", "wins", "losses", "ties", "shutouts"})
     individuals = _csv_rows(paths["individuals.csv"], {
         "generation", "rank", "uid", "player_score", "cpu_score", "fitness", "fitness_variant",
         "left_moves", "right_moves", "total_moves", "cpu_moves", "normal_ticks", "physical_steps",
-    })
+    } | {fitness_column})
     with paths["validation_scenarios.jsonl"].open(encoding="utf-8") as file:
         scenarios = [json.loads(line) for line in file]
 
@@ -130,7 +135,7 @@ def analyze_movement(run_dir: Path) -> dict:
         if any(row["fitness_variant"] != "legacy" for row in ranked_rows):
             raise ValueError(f"{label} contains an individual that does not use legacy fitness.")
         try:
-            ranked_fitnesses = [float(row["fitness"]) for row in ranked_rows]
+            ranked_fitnesses = [float(row[fitness_column]) for row in ranked_rows]
         except ValueError as exc:
             raise ValueError(f"{label} has invalid fitness.") from exc
         if (not all(math.isfinite(value) for value in ranked_fitnesses)

@@ -74,6 +74,22 @@ def test_last_ten_winners_and_validation_are_reported_without_modifying_run(lega
     assert before == {path.name: path.read_bytes() for path in legacy_run.iterdir()}
 
 
+def test_pooled_run_uses_selection_fitness_for_ranking_and_metrics(legacy_run):
+    settings_path = legacy_run / "settings.json"
+    settings = json.loads(settings_path.read_text(encoding="utf-8"))
+    settings["validation"]["policy_version"] = 1
+    settings_path.write_text(json.dumps(settings), encoding="utf-8")
+
+    def update(rows):
+        for row in rows:
+            row["selection_fitness"] = row["fitness"]
+            if row["rank"] == "0":
+                row["fitness"] = float(row["fitness"]) - 2
+
+    change_csv(legacy_run / "individuals.csv", update)
+    assert len(analyze_movement(legacy_run)["winners"]) == 10
+
+
 def test_requires_stopped_run_confirmation(legacy_run):
     with pytest.raises(SystemExit):
         main(["--run-dir", str(legacy_run)])

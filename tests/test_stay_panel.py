@@ -40,7 +40,8 @@ def test_panel_highlights_effective_action(monkeypatch, outputs, expected):
     circles = Mock()
     monkeypatch.setattr(game_module.arcade, "draw_circle_filled", circles)
     monkeypatch.setattr(game_module.arcade, "draw_line", Mock())
-    monkeypatch.setattr(game_module.arcade, "draw_lrbt_rectangle_filled", Mock())
+    rectangles = Mock()
+    monkeypatch.setattr(game_module.arcade, "draw_lrbt_rectangle_filled", rectangles)
     monkeypatch.setattr(game_module.arcade, "Text", Mock(side_effect=lambda *args, **kwargs: Mock()))
 
     _PongWindow._draw_network_panel(window)
@@ -48,3 +49,5 @@ def test_panel_highlights_effective_action(monkeypatch, outputs, expected):
     active = [call.args for call in circles.call_args_list if call.args[-1] == PLAYER_ACCENT]
     assert len(active) == 1
     assert active[0][:2] == window._nn_layers_positions[-1][expected]
+    assert window._text_cache["out_labels"][expected].color == PLAYER_ACCENT
+    assert any(call.args[-1] == (*PLAYER_ACCENT, 45) for call in rectangles.call_args_list)

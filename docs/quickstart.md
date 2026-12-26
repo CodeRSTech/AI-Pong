@@ -56,8 +56,8 @@ are simulated alongside it. The player dashboard shows the displayed
 network, statistics, and phase. Press **N** to hide or show it; add
 `--no-sound` to the command if you prefer a silent window.
 
-After gameplay, the generation's fitness winner is saved and plays two fresh
-validation scenarios. When the finite run completes, the window stays open
+After gameplay, the top 10% play two fresh validation scenarios each; their
+results contribute to selection before the winner is saved. When the finite run completes, the window stays open
 with a completion status: close it to exit. Closing it earlier interrupts the
 run, so validation results for the current generation may be incomplete.
 Runtime depends on your machine; the generation timeout is simulated time,
@@ -78,7 +78,7 @@ and validation adds work after gameplay.
 The terminal prints a timestamped directory under `runs/`. Open that directory
 to find `settings.json`, `metrics.csv`, `validation.csv`, and
 `elite_model.pt`. The validation file is written only after the full suite
-finishes; the model is saved earlier, after fitness ranking.
+finishes; the model is saved after pooled validation and ranking.
 
 To watch the latest saved elite in a new window, run:
 
@@ -93,7 +93,7 @@ Only load checkpoints you trust.
 
 !!! warning "A saved elite is not necessarily the best-ever player"
     `elite_model.pt` is overwritten with each generation's fitness winner
-    before validation. Two validation games are quick feedback, not strong
+    after validation. Two validation games are quick feedback, not strong
     evidence of reliability. A checkpoint cannot resume an evolution run.
 
 **Next:** [Follow your first training run](first-training-run.md) to understand

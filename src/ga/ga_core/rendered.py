@@ -14,7 +14,7 @@ from src.utils import logger
 
 if TYPE_CHECKING:
     from src.ga.player import IndividualPlayer
-    from src.ga.validation import EliteValidationRun
+    from src.ga.validation import PooledValidationRun
     from src.game import Game
 
     from .algorithm import GeneticAlgorithm
@@ -44,7 +44,8 @@ class RenderedTraining:
         self.generation_limit: int | None = None
         self.fitness_cursor = 0
         self.offsprings: list[IndividualPlayer] = []
-        self.validation_run: EliteValidationRun | None = None
+        self.validation_run: PooledValidationRun | None = None
+        self.validation_candidates: list[IndividualPlayer] = []
 
     def start(self, generation_limit: int | None) -> None:
         """Start the first generation and enter the window event loop."""
@@ -121,8 +122,8 @@ class RenderedTraining:
                 player.calculate_fitness(ga.fitness_variant, movement_bonus_weight=ga._movement_bonus_weight)
             self.fitness_cursor = end
             if self.fitness_cursor == len(ga.population):
-                ga._finish_fitness_calculation()
-                self.validation_run = ga.validator.start(ga.population[0], ga.generation, game=game)
+                self.validation_candidates = ga._validation_candidates()
+                self.validation_run = ga.validator.start_pool(self.validation_candidates, ga.generation, game=game)
                 self.phase = RenderedPhase.VALIDATION
                 game.training_phase = TrainingPhase.VALIDATION.value
                 game.validation_scenario = 1
@@ -140,9 +141,10 @@ class RenderedTraining:
             game.validation_scenario = min(self.validation_run.scenario_index + 1, ga.validator.games)
             game.validation_record = self.validation_record_so_far()
             if self.validation_run.is_complete:
-                result = self.validation_run.result
+                results = self.validation_run.pool_results
                 self.validation_run = None
-                ga._record_validation(result)
+                ga._finish_pool_validation(self.validation_candidates, results)
+                self.validation_candidates = []
                 self.phase = RenderedPhase.SELECTION
                 game.training_phase = TrainingPhase.SELECTION.value
                 game.validation_scenario = 0

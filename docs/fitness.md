@@ -5,6 +5,12 @@ calculates a **fitness score** for each one, ranks the population, and uses
 those scores during selection. Fitness is a training signal—not a win rate
 or a guarantee that a player will perform well in new games.
 
+After gameplay scoring, the top 10% are tested on shared validation
+scenarios. A bounded bonus based equally on wins and CPU shutouts contributes
+to their selection fitness. See [pooled validation](training/evaluation.md#validation-target)
+for the formula and its limitations; the formulas below describe the
+underlying gameplay fitness before that bonus.
+
 Two functions are available:
 
 | Function | When to use it |

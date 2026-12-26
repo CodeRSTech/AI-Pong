@@ -54,9 +54,8 @@ The visibility choice persists while the training window changes phases.
 Actual performance savings depend on the workload.
 
 The gameplay representative is a display choice, not a promise that the
-fitness-ranked elite is being shown. After fitness ranking, the first-ranked
-individual is checkpointed and used for validation; that checkpoint is written
-before validation runs.
+fitness-ranked elite is being shown. After gameplay ranking, the top 10% are
+validated together; the winner after validation bonuses is checkpointed.
 
 Rendering uses a high-contrast dark court with distinct player/CPU paddle
 colors and a bright ball halo. Court markings, palette, and network-panel
@@ -76,7 +75,7 @@ comparable to new runs without accounting for it.
 
 Rendered games generate short paddle-hit, wall-bounce, and scoring tones with Pyglet's synthesis API, so no audio files or new dependencies are needed. Only the displayed zone plays audio, with per-event cooldowns to keep rapid rallies from becoming noisy. Sound is enabled by default in `src.main` and `src.tester`; pass `--no-sound` to either command to disable it. The headless trainer is silent, and audio events do not affect physics or fitness.
 
-After each generation, the best individual is evaluated in fresh games with varied starting positions, directions, and durations. Both paddles use the configured training width. The headless evaluator and rendered suite share the scenario setup and result aggregation. Every scenario uses the same fixed simulation delta in either mode, and Python, NumPy, and PyTorch RNG states are isolated and restored before selection and reproduction. Its win and CPU-shutout rates are recorded alongside each run's settings, metrics, elite, and generation checkpoints. Reaching the configured validation target sets a persistent green indicator in the rendered runner; validation does not affect selection or stop training. `python -m src.tester` loads the newest run's elite for a one-player, unbounded viewing game and restores its saved simulation settings. Playback uses the same fixed delta as training; see [checkpoint playback](../training/artifacts.md#tester-playback) for settings and fallback behavior.
+After each generation, the top 10% are evaluated together in fresh games with varied starting positions, directions, and durations. Both paddles use the configured training width. The headless evaluator and rendered suite share scenario setup and result aggregation. Every scenario uses the same fixed simulation delta in either mode, and Python, NumPy, and PyTorch RNG states are isolated and restored before selection and reproduction. Each candidate has an independent, identically seeded serve stream. Win and CPU-shutout rates influence the selection bonus and are recorded alongside each run's settings, metrics and checkpoints. Reaching the configured validation target sets a persistent green indicator in the rendered runner; training continues. `python -m src.tester` loads the newest run's elite for a one-player, unbounded viewing game and restores its saved simulation settings. Playback uses the same fixed delta as training; see [checkpoint playback](../training/artifacts.md#tester-playback) for settings and fallback behavior.
 
 Training, validation, and tester playback share a difficulty-controlled serve
 sampler. It selects a velocity and an ideal reflected landing together, so

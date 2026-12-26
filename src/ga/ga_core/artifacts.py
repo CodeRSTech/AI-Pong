@@ -29,6 +29,11 @@ class RunArtifacts:
         with (self.run_dir / "fitness_calibration.jsonl").open("a", encoding="utf-8") as file:
             file.write(json.dumps(calibration.as_dict()) + "\n")
 
+    def append_pool_validation(self, generation: int, candidates: list[dict]) -> None:
+        """Persist the complete pool's raw results and selection contributions."""
+        with (self.run_dir / "validation_pool.jsonl").open("a", encoding="utf-8") as file:
+            file.write(json.dumps({"generation": generation, "candidates": candidates}, allow_nan=False) + "\n")
+
     def append_validation(self, result: ValidationResult) -> None:
         """Append validation summary and scenario artifacts."""
         fields = (

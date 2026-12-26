@@ -51,13 +51,14 @@ give you different views of the run:
 | `settings.json` | The run's configuration, including its seed and population size. |
 | `metrics.csv` | Fitness and game statistics for each ranked generation. |
 | `validation.csv` | Wins, losses, ties, and other summary results for each completed validation suite. |
+| `validation_pool.jsonl` | Results and selection bonuses for every tested candidate. |
 | `elite_model.pt` | The most recently checkpointed generation's fitness winner. |
 | `checkpoints/` | Per-generation files for the top-ranked players. |
 
-The checkpoint and metrics are written **before** validation. If a run is
-interrupted during validation, those files may exist without a completed
-validation row. The elite file is overwritten each generation; it is not a
-best-ever model or a training-resume file.
+The checkpoint and metrics are written after pooled validation. An
+interrupted suite does not produce a new generation checkpoint. The elite
+file is overwritten each generation; it is not a best-ever model or a
+training-resume file.
 
 ## Read the results with care
 
@@ -67,8 +68,9 @@ it is not proof that the next games will go as well. Likewise, fitness is a
 selection score, not a win rate. Even a longer run does not guarantee a
 strong player.
 
-For a more informative assessment, use `--validation-games 20` or more. Larger
-suites take longer, especially when displayed. The
+For a more informative independent assessment, use a separately seeded
+benchmark. Larger training validation suites take longer and also affect
+breeding. The
 [training guide](training/evaluation.md#validation-target) explains the validation
 target and its limits.
 

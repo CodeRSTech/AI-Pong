@@ -43,6 +43,9 @@ class ValidationConfiguration:
     paddle_width_range_pixels: list[float]
     win_rate_target: float
     shutout_rate_target: float
+    pool_fraction: float
+    bonus_fraction: float
+    policy_version: int
 
 
 @dataclass(frozen=True)

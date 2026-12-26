@@ -4,6 +4,13 @@ Notable project changes are recorded here. This changelog may not include every 
 
 ## Unreleased
 
+No unreleased changes.
+
+## 2.3.0 - 2026-12-26
+
+See the [2.3.0 release notes](docs/releases/2.3.0.md) for migration guidance,
+training and playback changes, and compatibility details.
+
 ### Added
 
 - Add a tester paddle-width override for both paddles and a keyboard toggle
@@ -35,7 +42,11 @@ Notable project changes are recorded here. This changelog may not include every 
 
 ### Changed
 
+- Test the top 10% of each generation together and give wins and CPU
+  shutouts a bounded influence on breeding and the selected checkpoint.
 - Make the centered tester score translucent.
+- Align the dashed court divider with the horizontal midway line.
+- Replace the flashing action label with a steady player-colored highlight.
 - Explain fitness with a worked example and optional formula details.
 - Split the training reference into focused guides and explain the
   architecture through the journey from one decision to a generation.
@@ -75,9 +86,6 @@ Notable project changes are recorded here. This changelog may not include every 
   checkpoint shapes are unchanged.
 - Updated documentation for current commands, compatibility, and workflows,
   with clearer navigation and focused Material callouts.
-
-See the [compatibility guide](docs/releases/2.1.0.md) for migration guidance,
-fitness variants, timing changes, and compatibility details.
 
 ## 2.0.0 - 2026-12-14
 

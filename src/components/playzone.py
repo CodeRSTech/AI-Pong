@@ -6,6 +6,7 @@ This module keeps simulation in y-down space (origin top-left). Rendering
 converts to y-up in draw calls of each entity.
 """
 
+import random
 from typing import Callable
 
 from src.components.physics import skew_ball_direction, create_paddle, create_ball
@@ -53,6 +54,7 @@ class PlayZone:
         self.speed = speed
         self.paddle_width = paddle_width
         self.sound_event_callback = sound_event_callback
+        self.serve_rng = random
 
         self.ball = create_ball()
         self.cpu_paddle = create_paddle(
@@ -210,9 +212,7 @@ class PlayZone:
         """
         from src.components.geometry import Vec2
         self.ai_player.reset_hit_streak()
-        from random import choice
-
-        serve = sample_serve(self.serve_geometry, choice((-1, 1)))
+        serve = sample_serve(self.serve_geometry, self.serve_rng.choice((-1, 1)), self.serve_rng)
         ball.pos_x, ball.pos_y = serve.x, serve.y
         ball.speed = Vec2(serve.vx, serve.vy)
         self.record_serve(ball)

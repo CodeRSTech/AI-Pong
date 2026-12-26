@@ -34,7 +34,7 @@ def add_training_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--torch-threads", type=int, default=1,
                         help="PyTorch intra-op CPU threads (default: 1 for small batched networks)")
     parser.add_argument("--validation-games", type=int, default=2,
-                        help="fresh randomized elite-validation games per generation (default: 2)")
+                        help="fresh randomized validation games per top-pool player (default: 2)")
     parser.add_argument("--no-verbose-logs", action="store_false", dest="verbose_logging",
                         help="disable per-individual and selection/lineage artifacts")
     parser.add_argument("--difficulty", type=float, default=VARIABLES["DIFFICULTY"],

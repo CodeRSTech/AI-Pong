@@ -1,5 +1,6 @@
 import csv
 import json
+from dataclasses import asdict
 
 import torch
 import pytest
@@ -7,7 +8,7 @@ import pytest
 from src.ga import GeneticAlgorithm
 from src.ga.network import BatchedPopulationBrain
 from src.ga.player import IndividualPlayer
-from src.ga.validation_state import ValidationResult
+from src.ga.validation_state import ScenarioResult
 from src.utils.functions import crossover_neuron_masks, two_point_crossover
 
 
@@ -145,11 +146,18 @@ def test_generation_metrics_and_checkpoints_are_saved(tmp_path):
     population[0].scores.player, population[0].scores.player_hits = 2, 3
     population[1].scores.cpu, population[1].scores.cpu_hits = 1, 2
     ga = GeneticAlgorithm(population, output_dir=tmp_path, render=False, timeout=1)
-    ga.validator.evaluate = lambda elite, generation: ValidationResult(
-        generation=generation, games=20, wins=19, losses=1, ties=0, win_rate=0.95,
-        shutouts=18, shutout_rate=0.9, win_rate_target=0.95, shutout_rate_target=0.9,
-        reached=True, scenarios=[],
-    )
+    def evaluate_pool(players, generation):
+        scenarios = ga.validator.scenarios_for(generation)
+        results = [
+            ScenarioResult(
+                **asdict(scenario), player_score=1, cpu_score=0, win=True, shutout=True,
+                left_moves=0, right_moves=0, total_moves=0, cpu_moves=0, normal_ticks=1, physical_steps=1,
+            )
+            for scenario in scenarios
+        ]
+        return [ga.validator.aggregate(generation, results) for _ in players]
+
+    ga.validator.evaluate_pool = evaluate_pool
 
     ga.generation = 4
     ga._calculate_fitness()

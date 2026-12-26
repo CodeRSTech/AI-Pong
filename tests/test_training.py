@@ -1,5 +1,6 @@
 import json
 import random
+from dataclasses import asdict
 from types import SimpleNamespace
 
 import numpy as np
@@ -11,7 +12,7 @@ from src.ga import GeneticAlgorithm
 from src.ga.ga_core.rendered import RenderedPhase
 from src.ga.player import IndividualPlayer
 from src.ga.player_state import DisplayScores
-from src.ga.validation_state import ValidationResult
+from src.ga.validation_state import ScenarioResult, ValidationResult
 from src.game import Game
 from src.tester import find_latest_checkpoint, load_player
 from src.training_cli import run_training, seed_everything
@@ -541,7 +542,7 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
     settings = json.loads((ga.run_dir / "settings.json").read_text(encoding="utf-8"))
     assert settings["variables"]["PADDLE_WIDTH"] == 110
     assert settings["validation"]["paddle_width_range_pixels"] == [110, 110]
-    assert any(phase == "Elite validation" for phase, _, _ in game.drawn_phases)
+    assert any(phase == "Pool validation" for phase, _, _ in game.drawn_phases)
     assert {count for _, _, count in game.drawn_phases if count} == {20}
     assert [scenario for _, scenario, count in game.drawn_phases if count] == list(range(1, 21)) * 2
     assert game.training_phase == "Training complete"
@@ -707,14 +708,15 @@ def test_validation_success_latches_and_does_not_stop_training(tmp_path, monkeyp
     ga = GeneticAlgorithm(population, output_dir=tmp_path, render=False, timeout=1, validation_games=1)
     ga.epoch = lambda: None
 
-    def successful_validation(elite, generation):
-        return ValidationResult(
-            generation=generation, games=20, wins=19, losses=1, ties=0, win_rate=0.95,
-            shutouts=18, shutout_rate=0.9, win_rate_target=0.95, shutout_rate_target=0.9,
-            reached=True, scenarios=[],
+    def successful_validation(players, generation):
+        scenario = ga.validator.scenarios_for(generation)[0]
+        result = ScenarioResult(
+            **asdict(scenario), player_score=1, cpu_score=0, win=True, shutout=True,
+            left_moves=0, right_moves=0, total_moves=0, cpu_moves=0, normal_ticks=1, physical_steps=1,
         )
+        return [ga.validator.aggregate(generation, [result]) for _ in players]
 
-    monkeypatch.setattr(ga.validator, "evaluate", successful_validation)
+    monkeypatch.setattr(ga.validator, "evaluate_pool", successful_validation)
     ga.start(runs=2)
 
     assert ga.generation == 1

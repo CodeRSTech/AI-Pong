@@ -137,6 +137,8 @@ def create_parser() -> argparse.ArgumentParser:
                         help="disable generated gameplay sound effects")
     parser.add_argument("--difficulty", type=float, default=None,
                         help="override saved serve difficulty, from 0 (easiest) to 10")
+    parser.add_argument("--paddle-width", type=float, default=None,
+                        help="override both paddles' saved width in pixels")
     return parser
 
 
@@ -151,6 +153,16 @@ def main(argv: list[str] | None = None) -> int:
     checkpoint = args.checkpoint if args.checkpoint is not None else find_latest_checkpoint(args.runs_dir)
     players = [load_player(checkpoint)]
     settings = load_playback_settings(checkpoint)
+    paddle_width = settings.paddle_width
+    if args.paddle_width is not None:
+        try:
+            validate_paddle_width(args.paddle_width, settings.width)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if args.paddle_width != paddle_width:
+            logger.warning("Playback paddle width {} overrides the saved or default width {}.",
+                           args.paddle_width, paddle_width)
+        paddle_width = args.paddle_width
     difficulty = settings.difficulty
     if args.difficulty is not None:
         if args.difficulty != difficulty:
@@ -160,7 +172,7 @@ def main(argv: list[str] | None = None) -> int:
     game = Game(
         players, width=settings.width, height=settings.height, fps=settings.fps, timeout=-1,
         speed=settings.speed, steps_per_frame=settings.steps_per_frame,
-        paddle_width=settings.paddle_width, sound_enabled=not args.no_sound, difficulty=difficulty,
+        paddle_width=paddle_width, sound_enabled=not args.no_sound, difficulty=difficulty,
     )
     geometry = game.zones[0].serve_geometry
     requested = 1 - difficulty / 10

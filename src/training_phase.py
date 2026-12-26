@@ -8,8 +8,8 @@ class TrainingPhase(str, Enum):
 
     STANDALONE = "Gameplay"
     GAMEPLAY = "Generation gameplay"
-    FITNESS = "Fitness and checkpoints"
-    VALIDATION = "Elite validation"
+    FITNESS = "Training fitness"
+    VALIDATION = "Pool validation"
     SELECTION = "Selection"
     CROSSOVER = "Crossover"
     MUTATION = "Mutation"

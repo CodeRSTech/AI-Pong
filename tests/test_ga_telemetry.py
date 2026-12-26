@@ -131,7 +131,10 @@ def test_individuals_lineage_and_rng_parity(tmp_path, monkeypatch, render, varia
         for survivor in audit["probabilistic_survivors"]:
             row = population[survivor["rank"]]
             assert survivor["uid"] == row["uid"]
-            assert survivor["fitness"] == float(row["fitness"])
+            assert survivor["fitness"] == float(row["selection_fitness"])
+            assert float(row["selection_fitness"]) == pytest.approx(
+                float(row["fitness"]) + float(row["validation_bonus"])
+            )
             assert survivor["was_already_elite"] == (survivor["rank"] < audit["num_elites"])
             assert 0 <= survivor["favourable_factor"] <= 1
         assert len(audit["mating_pool_uids"]) == audit["mating_pool_size"]
