@@ -111,3 +111,6 @@ pages under `reference/api/` are generated from source docstrings by
 `scripts/docs_reference.py`. Before opening a pull request that changes
 documentation, run `mkdocs build --strict` locally to catch broken links or
 navigation entries before CI does.
+
+For where training time goes and how to profile it, see
+[training performance](performance.md).

@@ -100,6 +100,7 @@ nav:
       - Documentation style: development/documentation-style.md
       - Documentation audit: development/documentation-audit.md
       - Defensive guards: development/defensive-guards.md
+      - Training performance: development/performance.md
   - Reference & releases:
       - Roadmap: ROADMAP.md
       - Releases:

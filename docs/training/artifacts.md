@@ -167,7 +167,16 @@ training invocation creates a fresh population and a new run directory.
 The tester reads `settings.json` beside the run's `elite_model.pt` or above
 its `checkpoints` directory. It restores FPS, speed, steps per frame, court
 dimensions, paddle width and difficulty. An explicit `--difficulty` overrides
-the saved value and logs a warning if they differ.
+the saved value and logs a warning if they differ. Use `--paddle-width` to
+override the saved width for both paddles without changing the settings file:
+
+```powershell
+python -m src.tester --checkpoint path\to\model.pt --paddle-width 140
+```
+
+Width must be positive and no greater than the court width. A changed width
+affects both players and the serve geometry; it does not guarantee fewer
+losses. The tester warns when an override differs from the saved width.
 
 If the file or a setting is missing, the tester warns and uses the current
 default for that setting; malformed or invalid settings cause an error.

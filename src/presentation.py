@@ -66,6 +66,7 @@ class _PongWindow(arcade.Window):
         self.time_running = 0.0  # seconds
         self._exiting = False
         self.network_panel_visible = True
+        self.score_overlay_visible = True
         self._nn_cache_key = None
         self._nn_layers_positions = None
         # Cache for Text objects to avoid per-frame draw_text calls
@@ -80,13 +81,15 @@ class _PongWindow(arcade.Window):
             super().on_close()
 
     def on_key_press(self, symbol: int, modifiers: int) -> None:
-        """Toggle the network panel when the N key is pressed."""
+        """Toggle the dashboard with N or the tester score overlay with S."""
         if symbol == arcade.key.N:
             self.network_panel_visible = not self.network_panel_visible
             width = self.game.play_width
             if self.network_panel_visible:
                 width += self.game.panel_width
             self.set_size(width, self.game.height)
+        elif symbol == arcade.key.S and self.game.display_score:
+            self.score_overlay_visible = not self.score_overlay_visible
 
     def on_draw(self):
         """Draw the current arena, training status, and optional player dashboard."""
@@ -132,15 +135,14 @@ class _PongWindow(arcade.Window):
                 bold=True,
             )
 
-        # Optional score overlay for tester (single zone)
-        if self.game.num_zones == 1 and self.game.display_score:
+        if self.game.num_zones == 1 and self.game.display_score and self.score_overlay_visible:
             scores = self.game.players[0].scores
             score_text = f"Player:{scores.player}  CPU:{scores.cpu}"
             arcade.draw_text(
                 score_text,
                 self.game.play_width // 2,
                 self.height // 2,
-                TEXT_PRIMARY,
+                (*TEXT_PRIMARY, 150),
                 18,
                 anchor_x="center",
                 anchor_y="center",

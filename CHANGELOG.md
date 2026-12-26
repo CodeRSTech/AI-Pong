@@ -6,6 +6,11 @@ Notable project changes are recorded here. This changelog may not include every 
 
 ### Added
 
+- Add a tester paddle-width override for both paddles and a keyboard toggle
+  for its court score.
+- Document suspected training-throughput bottlenecks and a profiling recipe
+  in a new Training performance development page. The findings come from code
+  analysis and have not yet been confirmed with a profiler.
 - Record detailed per-player selection outcomes and generation summaries to
   help investigate stationary players and population turnover.
 - Show live scores, hits, moves and streaks for the displayed player in the
@@ -30,6 +35,7 @@ Notable project changes are recorded here. This changelog may not include every 
 
 ### Changed
 
+- Make the centered tester score translucent.
 - Explain fitness with a worked example and optional formula details.
 - Split the training reference into focused guides and explain the
   architecture through the journey from one decision to a generation.

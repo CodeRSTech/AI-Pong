@@ -38,7 +38,7 @@ the authoritative description and argument validation.
 | `--no-verbose-logs` | off | Disable per-individual and GA lineage artifacts. |
 
 Rendered training additionally accepts `--no-sound`. The tester accepts
-`--checkpoint`, `--runs-dir`, `--difficulty`, and `--no-sound`; see
+`--checkpoint`, `--runs-dir`, `--difficulty`, `--paddle-width`, and `--no-sound`; see
 `python -m src.tester --help`.
 
 !!! warning "Checkpoint compatibility"
@@ -125,7 +125,9 @@ Rendered training and tester playback use synthesized paddle-hit, wall-bounce,
 and scoring sounds by default. Use `--no-sound` to mute either; headless
 training does not initialize or play sounds. Press **N** in either rendered
 window to hide or show the dashboard; it starts visible and the setting
-persists across training and validation in that window.
+persists across training and validation in that window. In the tester,
+press **S** to hide or show the translucent centered score; dashboard statistics
+remain visible when the court score is hidden.
 
 ??? info "What the dashboard reports"
     The panel shows the displayed player's live score, hits, AI total and
