@@ -6,6 +6,10 @@ Notable project changes are recorded here. This changelog may not include every 
 
 ### Changed
 
+- Make `--difficulty` affect CPU reaction after inbound wall bounces as well as
+  serve difficulty. CPU speed is unchanged across difficulties; reaction time
+  scales with remaining ball flight instead of a fixed pause. Older checkpoints
+  will likely dominate the CPU since CPU was rather quick.
 - Refresh the documentation with Zensical's modern theme and project branding,
   while retaining the existing API reference URLs and a MkDocs fallback.
   Zensical requires Python 3.11 or newer; MkDocs remains available on 3.10.

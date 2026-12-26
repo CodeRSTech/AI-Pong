@@ -335,6 +335,7 @@ def test_validator_generates_fresh_scenarios_in_configured_ranges(monkeypatch, p
                 cpu_paddle=SimpleNamespace(pos_x=0),
                 cpu_moves=0,
                 physical_steps=0,
+                reset_cpu_reaction=lambda: None,
                 reset_serve_counters=lambda: None,
                 record_serve=lambda ball: None,
             )]
@@ -435,6 +436,9 @@ def test_rendered_training_keeps_one_window_through_two_generations(tmp_path, mo
             self.serves_unsaveable_cpu = 0
 
         def reset_serve_counters(self):
+            pass
+
+        def reset_cpu_reaction(self):
             pass
 
         def record_serve(self, ball):

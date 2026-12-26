@@ -103,6 +103,116 @@ def test_wall_bounce_and_paddle_contact_are_both_processed():
     assert zone.ball.speed.y < 0
 
 
+@pytest.mark.parametrize("difficulty", [0, 5, 10])
+@pytest.mark.parametrize("offset,expected", [(10, 1), (100, 2.5)])
+def test_cpu_tracking_uses_original_speed_at_all_difficulties(difficulty, offset, expected):
+    zone = Game([IndividualPlayer()], timeout=-1, difficulty=difficulty).zones[0]
+    zone.ball.speed = Vec2(0, -1)
+    zone.ball.pos_x = zone.cpu_paddle.pos_x + offset
+    before = zone.cpu_paddle.pos_x
+
+    zone.cpu_move()
+
+    assert zone.cpu_paddle.pos_x - before == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("difficulty,expected_moves", [(0, 8), (1, 8), (5, 15), (7.5, 23), (10, 36)])
+def test_inbound_wall_bounce_allows_difficulty_scaled_flight_window(difficulty, expected_moves):
+    """Include the decision at the contact plane, after both wall-bounce position updates."""
+    zone = Game([IndividualPlayer()], width=400, height=500, timeout=-1, difficulty=difficulty).zones[0]
+    contact_y = zone.cpu_paddle.bottom + zone.ball.height / 2
+    zone.ball.center = (zone.WIDTH - zone.ball.width / 2 + 0.1, contact_y + 37 * 2)
+    zone.ball.speed = Vec2(1, -2)
+    zone.cpu_paddle.pos_x = 100
+
+    zone.update()
+    before = zone.cpu_moves
+    for _ in range(36):
+        zone.update()
+
+    assert zone.cpu_moves - before == expected_moves
+
+
+def test_later_inbound_bounce_recalculates_reaction_from_current_position():
+    zone = Game([IndividualPlayer()], width=400, height=500, timeout=-1, difficulty=5).zones[0]
+    zone.cpu_paddle.pos_x = 200
+    zone.ball.center = (zone.WIDTH - zone.ball.width / 2 + 0.1, 300)
+    zone.ball.speed = Vec2(1, -2)
+    zone.check_collisions()
+    zone.check_collisions()
+    assert zone.ball.speed.x == -1
+    zone.cpu_move()
+    first_reaction_y = zone._cpu_reaction_y
+
+    zone.ball.center = (zone.ball.width / 2 - 0.1, 180)
+    zone.ball.speed = Vec2(-1, -2)
+    zone.check_collisions()
+    zone.cpu_move()
+
+    assert zone._cpu_reaction_y < first_reaction_y
+    contact_y = zone.cpu_paddle.bottom + zone.ball.height / 2
+    assert zone._cpu_reaction_y == pytest.approx(contact_y + (zone.ball.pos_y - contact_y) * 0.4)
+
+
+@pytest.mark.parametrize("vy", [1, 0])
+def test_wall_bounce_does_not_delay_cpu_when_ball_is_not_inbound(vy):
+    zone = Game([IndividualPlayer()], width=400, height=500, timeout=-1, difficulty=0).zones[0]
+    zone.ball.center = (zone.WIDTH - zone.ball.width / 2 + 0.1, 200)
+    zone.ball.speed = Vec2(1, vy)
+
+    zone.check_collisions()
+
+    assert zone.ball.speed.x == -1
+    assert not zone._cpu_reaction_pending
+    assert zone._cpu_reaction_y is None
+
+
+def test_cpu_reaction_handles_very_shallow_and_already_arrived_ball():
+    zone = Game([IndividualPlayer()], width=400, height=500, timeout=-1, difficulty=0).zones[0]
+    zone.ball.center = (zone.WIDTH - zone.ball.width / 2 + 0.1, 200)
+    zone.ball.speed = Vec2(1, -1e-320)
+    zone.cpu_paddle.pos_x = 100
+    zone.check_collisions()
+    zone.cpu_move()
+    assert zone._cpu_reaction_y is not None
+    assert zone.cpu_paddle.pos_x == 100
+
+    zone.ball.pos_y = zone.cpu_paddle.bottom + zone.ball.height / 2
+    zone.cpu_move()
+    assert zone.cpu_paddle.pos_x > 100
+
+
+def test_respawn_clears_previous_wall_reaction():
+    zone = Game([IndividualPlayer()], width=400, height=500, timeout=-1, difficulty=0).zones[0]
+    zone.ball.center = (zone.WIDTH - zone.ball.width / 2 + 0.1, 200)
+    zone.ball.speed = Vec2(1, -1)
+    zone.check_collisions()
+    zone.cpu_move()
+    assert zone._cpu_reaction_y is not None
+
+    zone.respawn_ball(zone.ball)
+
+    assert not zone._cpu_reaction_pending
+    assert zone._cpu_reaction_y is None
+
+
+def test_wall_and_cpu_paddle_hit_together_clear_reaction():
+    zone = Game([IndividualPlayer()], width=400, height=500, timeout=-1, difficulty=0).zones[0]
+    zone.cpu_paddle.pos_x = zone.WIDTH - zone.cpu_paddle.width / 2
+    zone.ball.center = (
+        zone.WIDTH - zone.ball.width / 2 + 0.1,
+        zone.cpu_paddle.bottom + zone.ball.height / 2,
+    )
+    zone.ball.speed = Vec2(1, -2)
+
+    zone.check_collisions()
+
+    assert zone.ai_player.scores.cpu_hits == 1
+    assert zone.ball.speed.y > 0
+    assert not zone._cpu_reaction_pending
+    assert zone._cpu_reaction_y is None
+
+
 def test_paddles_use_distinct_render_colors_without_changing_game_state():
     game = Game([IndividualPlayer()], width=400, height=500, timeout=-1)
     zone = game.zones[0]

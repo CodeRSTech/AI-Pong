@@ -6,6 +6,7 @@ This module keeps simulation in y-down space (origin top-left). Rendering
 converts to y-up in draw calls of each entity.
 """
 
+import math
 import random
 from typing import Callable
 
@@ -14,6 +15,8 @@ from src.components.colors import CPU_ACCENT, PLAYER_ACCENT
 from src.components.events import SoundEvent
 from src.components.serves import ServeGeometry, is_serve_reachable, sample_serve
 from src.variables import VARIABLES, validate_paddle_width
+
+_CPU_MIN_REACTION_FRACTION = 0.2
 
 
 class PlayZone:
@@ -70,6 +73,12 @@ class PlayZone:
             self.ball.width, self.ball.height, self.ball_speed_magnitude,
             difficulty=VARIABLES["DIFFICULTY"] if difficulty is None else difficulty,
         )
+        difficulty_fraction = self.serve_geometry.difficulty / 10.0
+        self.cpu_reaction_fraction = _CPU_MIN_REACTION_FRACTION + (
+            1.0 - _CPU_MIN_REACTION_FRACTION
+        ) * difficulty_fraction**2
+        self._cpu_reaction_pending = False
+        self._cpu_reaction_y: float | None = None
         self.serves_total = 0
         self.serves_unsaveable_ai = 0
         self.serves_unsaveable_cpu = 0
@@ -78,36 +87,71 @@ class PlayZone:
 
         self.respawn_ball(self.ball)
 
-    def update(self) -> None:
+    def update(self, step_delta: float = 1.0 / 60.0) -> None:
         """
         Advance simulation one step: CPU, collisions, and state sync.
+
+        Args:
+            step_delta: Simulation seconds represented by this physical step.
+
+        Raises:
+            ValueError: If the simulation step is not finite and positive.
         """
-        self.cpu_move()
+        if not math.isfinite(step_delta) or step_delta <= 0:
+            raise ValueError("step_delta must be a finite positive value.")
+        self.cpu_move(step_delta)
         self.check_collisions()
         self.update_variables()
 
-    def cpu_move(self) -> None:
+    def cpu_move(self, step_delta: float = 1.0 / 60.0) -> None:
         """
-        Move the CPU paddle to track the ball when ball is moving upwards.
+        Track the inbound ball, reacting to side-wall bounces after a delay.
+
+        Args:
+            step_delta: Simulation seconds represented by this physical step.
+
+        Raises:
+            ValueError: If the simulation step is not finite and positive.
         """
+        if not math.isfinite(step_delta) or step_delta <= 0:
+            raise ValueError("step_delta must be a finite positive value.")
         cpu_paddle = self.cpu_paddle
         ball = self.ball
 
         # Only react if ball is heading towards the CPU (top in y-down space)
+        if ball.speed.y >= 0:
+            self.reset_cpu_reaction()
+            return
 
-        if ball.speed.y < 0:
-            previous_x = cpu_paddle.pos_x
-            distance = ball.pos_x - cpu_paddle.pos_x
-            # Choose a capped step based on distance
-            max_step = self.speed  # CPU skill
-            step = max(-max_step, min(max_step, distance * 0.1))
-            cpu_paddle.pos_x += step
+        if self._cpu_reaction_pending:
+            self._cpu_reaction_pending = False
+            if self.cpu_reaction_fraction < 1:
+                contact_y = cpu_paddle.bottom + ball.height / 2
+                distance_y = max(0.0, ball.pos_y - contact_y)
+                # With constant vertical velocity, distance and remaining flight steps
+                # have the same proportion; no division is needed for shallow shots.
+                self._cpu_reaction_y = contact_y + distance_y * self.cpu_reaction_fraction
 
-            # Clamp to visible bounds using center coordinates
-            half = cpu_paddle.width / 2.0
-            cpu_paddle.pos_x = max(half, min(self.WIDTH - half, cpu_paddle.pos_x))
-            if cpu_paddle.pos_x != previous_x:
-                self.cpu_moves += 1
+        if self._cpu_reaction_y is not None:
+            if ball.pos_y > self._cpu_reaction_y:
+                return
+            self._cpu_reaction_y = None
+
+        previous_x = cpu_paddle.pos_x
+        distance = ball.pos_x - cpu_paddle.pos_x
+        step = max(-self.speed, min(self.speed, distance * 0.1))
+        cpu_paddle.pos_x += step
+
+        # Clamp to visible bounds using center coordinates
+        half = cpu_paddle.width / 2.0
+        cpu_paddle.pos_x = max(half, min(self.WIDTH - half, cpu_paddle.pos_x))
+        if cpu_paddle.pos_x != previous_x:
+            self.cpu_moves += 1
+
+    def reset_cpu_reaction(self) -> None:
+        """Clear any pending reaction to a previous wall bounce."""
+        self._cpu_reaction_pending = False
+        self._cpu_reaction_y = None
 
     def check_collisions(self) -> None:
         """
@@ -117,8 +161,16 @@ class PlayZone:
         ball = zone.ball
 
         # Wall collisions (left/right): bounce horizontally
-        if ball.right > zone.WIDTH or ball.left < 0:
+        wall_bounce = (
+            ball.right > zone.WIDTH and ball.speed.x > 0
+        ) or (
+            ball.left < 0 and ball.speed.x < 0
+        )
+        if wall_bounce:
             ball.flip_x()
+            if ball.speed.y < 0:
+                self._cpu_reaction_pending = True
+                self._cpu_reaction_y = None
             self._emit_sound_event(SoundEvent.WALL.value)
             # nudging to avoid sticking to the wall
             ball.update_variables()
@@ -171,6 +223,7 @@ class PlayZone:
         """
 
         ai_player = self.ai_player
+        self.reset_cpu_reaction()
         ball.flip_y()
         skew_ball_direction(ball, paddle, is_cpu=player_is_cpu)
         if player_is_cpu:
@@ -211,6 +264,7 @@ class PlayZone:
         Respawn using the shared ideal-reachability-aware serve sampler.
         """
         from src.components.geometry import Vec2
+        self.reset_cpu_reaction()
         self.ai_player.reset_hit_streak()
         serve = sample_serve(self.serve_geometry, self.serve_rng.choice((-1, 1)), self.serve_rng)
         ball.pos_x, ball.pos_y = serve.x, serve.y

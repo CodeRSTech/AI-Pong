@@ -145,8 +145,8 @@ class Game:
         ):
             self._sound_effects.play(event)
 
-    def _physical_steps(self, indices) -> None:
-        """Advance selected zones once, in stable zone order."""
+    def _physical_steps(self, indices, step_deltas) -> None:
+        """Advance selected zones once, with aligned physical-step durations."""
         self._ensure_brain()
         for row, index in enumerate(indices):
             self.zones[index].ai_player.look_into(self.zones[index], self._batch_inputs[row])
@@ -155,7 +155,7 @@ class Game:
         for row, index in enumerate(indices):
             zone = self.zones[index]
             zone.ai_player.apply_move(zone, *(bool(value) for value in outputs[row]))
-            zone.update()
+            zone.update(step_deltas[row])
             zone.physical_steps += 1
 
     def step_physical(self, step_delta: float) -> None:
@@ -163,7 +163,10 @@ class Game:
         if not math.isfinite(step_delta) or step_delta <= 0:
             raise ValueError("step_delta must be a finite positive value.")
         self.time_running += step_delta
-        self._physical_steps(list(range(self.num_zones)))
+        self._physical_steps(
+            list(range(self.num_zones)),
+            [step_delta] * self.num_zones,
+        )
 
     def step(self, step_delta: float) -> None:
         """Advance one normal-time tick, scheduling each zone independently."""
@@ -178,15 +181,17 @@ class Game:
             credits[index] += 1.0
         for _ in range(5):
             active = []
+            active_step_deltas = []
             for index, zone in enumerate(self.zones):
                 velocity = zone.ball.speed
                 cost = 1.0 / multiplier(velocity.x, velocity.y)
                 if credits[index] + 1e-12 >= cost:
                     credits[index] = max(0.0, credits[index] - cost)
                     active.append(index)
+                    active_step_deltas.append(step_delta * cost)
             if not active:
                 break
-            self._physical_steps(active)
+            self._physical_steps(active, active_step_deltas)
 
     def run_steps(self, count: int, step_delta: float) -> None:
         """

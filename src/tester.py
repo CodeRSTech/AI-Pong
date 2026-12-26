@@ -136,7 +136,7 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-sound", action="store_true",
                         help="disable generated gameplay sound effects")
     parser.add_argument("--difficulty", type=float, default=None,
-                        help="override saved serve difficulty, from 0 (easiest) to 10")
+                        help="override saved serve and CPU difficulty, from 0 (easiest) to 10")
     parser.add_argument("--paddle-width", type=float, default=None,
                         help="override both paddles' saved width in pixels")
     return parser

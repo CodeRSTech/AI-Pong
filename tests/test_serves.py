@@ -165,6 +165,23 @@ def test_scenario_states_are_shared_and_deterministic():
                                       scenario.ball_vx, scenario.ball_vy, paddle)
 
 
+def test_configuring_validation_scenario_clears_previous_cpu_reaction():
+    validator = EliteValidator(seed=12, games=1, difficulty=5)
+    game = Game([IndividualPlayer()], difficulty=5)
+    zone = game.zones[0]
+    zone.ball.pos_x = zone.WIDTH - zone.ball.width / 2 + 0.1
+    zone.ball.pos_y = 200
+    zone.ball.speed.x, zone.ball.speed.y = 1, -2
+    zone.check_collisions()
+    zone.cpu_move()
+    assert zone._cpu_reaction_y is not None
+
+    validator.configure_scenario(game, validator.scenarios_for(3)[0])
+
+    assert not zone._cpu_reaction_pending
+    assert zone._cpu_reaction_y is None
+
+
 def test_zone_serve_counters_remain_zero_for_extreme_paddle_positions():
     zone = Game([IndividualPlayer()], difficulty=VARIABLES["DIFFICULTY"]).zones[0]
     zone.ai_paddle.pos_x = zone.ai_paddle.width / 2

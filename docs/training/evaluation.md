@@ -2,8 +2,8 @@
 
 Use validation for quick feedback during training, then use a separately
 seeded benchmark to compare saved generation winners. Neither is proof of
-general performance. Serve difficulty affects the scenarios, so check the
-assumptions below before comparing runs.
+general performance. Serve and CPU difficulty affect the scenarios, so check
+the assumptions below before comparing runs.
 
 Install the project dependencies and run commands from the repository root.
 See [configuring training](running.md) to create a run and
@@ -13,10 +13,20 @@ See [configuring training](running.md) to create a run and
 
 First choose a difficulty appropriate for the run you want to examine.
 Training, validation, and tester playback share a direction-specific serve
-sampler. Set `DIFFICULTY` in `src/variables.py` or pass `--difficulty` to
+sampler. `DIFFICULTY` in `src/variables.py` or `--difficulty` controls both
+the serve behavior and CPU reaction. The CPU tracks the ball at the same speed
+at every difficulty, and only while it travels toward the CPU. After an inbound
+side-wall bounce, the CPU delays tracking until the final fraction of the
+estimated flight to its paddle. That fraction is
+`0.2 + 0.8 * (difficulty / 10) ** 2`: 20% at difficulty 0, 40% at 5, and
+100% at 10. The window uses physical simulation steps, not elapsed seconds;
+another inbound wall bounce recalculates it and a new rally clears it. Discrete
+steps and wall collision handling make the estimate approximate.
+
+Set the value in `src/variables.py` or pass `--difficulty` to
 `python -m src.main`, `python -m src.train`, or `python -m src.tester`. It
 accepts finite real values from 0 to 10, including fractional values; higher
-values mean harder serves and less ideal reaction slack.
+values mean harder serves, less ideal reaction slack, and a quicker CPU reaction.
 
 | Difficulty | Requested fraction of minimum flight time reserved as slack |
 |---|---|

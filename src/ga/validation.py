@@ -106,6 +106,7 @@ class EliteValidator:
     def configure_scenario(self, game, scenario: ValidationScenario) -> None:
         """Apply the same randomized start state to both rendered and headless scenarios."""
         for zone in game.zones:
+            zone.reset_cpu_reaction()
             zone.ball.pos_x = scenario.ball_x
             zone.ball.pos_y = scenario.ball_y
             zone.ball.speed.x = scenario.ball_vx

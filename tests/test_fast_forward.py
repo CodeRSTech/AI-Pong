@@ -38,9 +38,9 @@ def test_independent_zones_recompute_every_decision_and_reset():
         zone.ball.speed = Vec2(5, 0) if i == 0 else Vec2(0, 5)
         original = zone.update
 
-        def update(index=i, advance=original):
+        def update(step_delta, index=i, advance=original):
             counts[index] += 1
-            advance()
+            advance(step_delta)
 
         zone.update = update
     game.step(0.1)
@@ -58,7 +58,7 @@ def test_multiplier_changes_immediately_after_physical_step():
     zone.ball.speed = Vec2(5, 0)
     calls = []
 
-    def update():
+    def update(step_delta):
         calls.append(1)
         zone.ball.speed = Vec2(0, 5)
 
@@ -76,7 +76,7 @@ def test_fractional_work_is_not_rounded_each_tick():
     zone = game.zones[0]
     zone.ball.speed = Vec2(math.cos(math.radians(15)), math.sin(math.radians(15)))
     calls = []
-    zone.update = lambda: calls.append(1)
+    zone.update = lambda step_delta: calls.append(1)
     for _ in range(10):
         game.step(0.1)
     assert len(calls) == 30
@@ -111,13 +111,38 @@ def test_scheduled_steps_match_ordinary_decisions_without_velocity_scaling():
     assert actual.ai_player.scores == expected.ai_player.scores
 
 
+def test_wall_reaction_matches_same_physical_steps_with_fast_forward():
+    """Fast-forward changes wall-clock timing, not the physical reaction window."""
+    player = IndividualPlayer()
+    scheduled = Game([player], timeout=-1, difficulty=5)
+    ordinary = Game([deepcopy(player)], timeout=-1, difficulty=5)
+    for game in (scheduled, ordinary):
+        zone = game.zones[0]
+        zone.ball.center = (zone.WIDTH - zone.ball.width / 2 + 0.1, 150)
+        zone.ball.speed = Vec2(5, -0.5)
+        zone.cpu_paddle.pos_x = 100
+
+    for _ in range(10):
+        scheduled.step(0.1)
+    steps = scheduled.zones[0].physical_steps
+    assert steps > 10
+    for _ in range(steps):
+        ordinary.step_physical(0.1)
+
+    actual, expected = scheduled.zones[0], ordinary.zones[0]
+    assert actual.cpu_moves == expected.cpu_moves
+    assert actual.cpu_paddle.pos_x == pytest.approx(expected.cpu_paddle.pos_x)
+    assert actual.ball.center == pytest.approx(expected.ball.center)
+    assert actual._cpu_reaction_y == pytest.approx(expected._cpu_reaction_y)
+
+
 def test_timeout_counts_normal_ticks_for_mixed_angles():
     game = Game([IndividualPlayer(), IndividualPlayer()], timeout=0.3)
     game.zones[0].ball.speed = Vec2(5, 0)
     game.zones[1].ball.speed = Vec2(0, 5)
     counts = [0, 0]
     for i, zone in enumerate(game.zones):
-        def update(index=i):
+        def update(step_delta, index=i):
             counts[index] += 1
         zone.update = update
     game.run_steps(100, 0.1)

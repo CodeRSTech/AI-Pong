@@ -170,7 +170,9 @@ training invocation creates a fresh population and a new run directory.
 The tester reads `settings.json` beside the run's `elite_model.pt` or above
 its `checkpoints` directory. It restores FPS, speed, steps per frame, court
 dimensions, paddle width and difficulty. An explicit `--difficulty` overrides
-the saved value and logs a warning if they differ. Use `--paddle-width` to
+the saved value and logs a warning if they differ. The tester uses the current
+CPU behavior, so playback of an older checkpoint may differ even when its
+saved difficulty is restored. Use `--paddle-width` to
 override the saved width for both paddles without changing the settings file:
 
 ```powershell

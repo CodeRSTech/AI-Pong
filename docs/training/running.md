@@ -33,7 +33,7 @@ the authoritative description and argument validation.
 | `--steps-per-frame` | `15` | Normal-time ticks per rendered update. |
 | `--torch-threads` | `1` | PyTorch CPU intra-op threads. |
 | `--validation-games` | `2` | Fresh scenarios per tested player per generation. |
-| `--difficulty` | `7.5` | Serve difficulty from 0 to 10. |
+| `--difficulty` | `7.5` | Serve and CPU difficulty from 0 to 10. |
 | `--fitness` | `score-priority` | Select `score-priority` or `legacy`. |
 | `--no-verbose-logs` | off | Disable per-individual and GA lineage artifacts. |
 
