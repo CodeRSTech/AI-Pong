@@ -7,14 +7,12 @@
     ![img.png](img.png)
 
 Imagine starting with a room full of Pong players who have never seen the game.
-Each player has a small neural network that decides how to move its paddle.
-After a generation of games, AI-Pong scores the players and uses selection,
-crossover, and mutation to create the next population. Then the games begin
-again.
+Each player has a tiny brain (a neural network) that helps decide its moves.
+After a generation of games, the algorithm breeds the best players to create the next population. 
+Then the games begin again.
 
-You can watch one game as the population trains, or run the same simulation
-without a window. Either way, the interesting part is not just the score:
-it's seeing how a population of different strategies changes over time.
+You can watch a single game as the population trains while others play in the background (or even run it without a window) Either way, the interesting part is not just the score:
+it's seeing how a players learn how to play over multiple generations.
 
 !!! note "An experiment, not a promise"
     Training does not guarantee a strong player. The displayed game is one
