@@ -2,6 +2,10 @@
 
 <img class="landing-logo" src="logo/wide-logo.svg" alt="AI Pong — Evolutionary Algorithms">
 
+!!! tip "Quick introduction"
+    Most people know Pong from an inbuilt TV Game, DxBall or any other similar game. There are usually two players, each controlling a paddle to hit a ball back and forth. If a player misses, the other scores a point.
+    ![img.png](img.png)
+
 Imagine starting with a room full of Pong players who have never seen the game.
 Each player has a small neural network that decides how to move its paddle.
 After a generation of games, AI-Pong scores the players and uses selection,
