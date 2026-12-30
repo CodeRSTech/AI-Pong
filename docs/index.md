@@ -4,7 +4,7 @@
 
 !!! tip "Quick introduction"
     Most people know Pong from an inbuilt TV Game, DxBall or any other similar game. There are usually two players, each controlling a paddle to hit a ball back and forth. If a player misses, the other scores a point.
-    ![img.png](img.png)
+    [Play Pong online](https://www.ponggame.org/)
 
 Imagine starting with a room full of Pong players who have never seen the game.
 Each player has a tiny brain (a neural network) that helps decide its moves.
