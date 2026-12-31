@@ -240,7 +240,8 @@ def test_browser_inference_and_physics_match_python(browser, web_site):
                 assert actual["state"][entity][name] == pytest.approx(value, abs=1e-10)
 
 
-def test_browser_fast_forward_matches_python_through_collisions(browser, web_site):
+def test_browser_ticks_match_python_physical_steps_through_collisions(browser, web_site):
+    """A shallow shot must not accelerate decisions, even across a wall bounce and re-serve."""
     player = legacy_player()
     game = Game([player], timeout=-1)
     game._ensure_brain()
@@ -253,10 +254,9 @@ def test_browser_fast_forward_matches_python_through_collisions(browser, web_sit
 
     game.batched_brain = LegacyBrainAdapter()
     zone = game.zones[0]
-    zone.ball.center = (469, 487)
+    zone.ball.center = (469, 492)
     zone.ball.speed = Vec2(5, 0.1)
     initial = snapshot(zone)
-    initial["fastForwardCredit"] = 0
 
     def fixed_serve(ball):
         ball.pos_x, ball.pos_y = 238, 250
@@ -265,24 +265,66 @@ def test_browser_fast_forward_matches_python_through_collisions(browser, web_sit
     zone.respawn_ball = fixed_serve
     expected = []
     for _ in range(30):
-        game.step(1 / 144)
-        expected.append((snapshot(zone), game._time_credit[0]))
+        game.step_physical(1 / 144)
+        expected.append(snapshot(zone))
     script = """
       const model = PongCore.validateModel(await (await fetch("./assets/model.json")).json());
       const state = INITIAL;
       const values = [];
       for (let i = 0; i < 30; i++) {
-        PongCore.budgetStep(state, model, () => 0.5);
+        PongCore.advance(state, model, PongCore.STEP_SECONDS, 0, () => 0.5);
         values.push(structuredClone(state));
       }
       return values;
     """.replace("INITIAL", json.dumps(initial))
     actual = run_browser(browser, web_site, script)
-    for (state, credit), browser_state in zip(expected, actual):
-        assert browser_state["fastForwardCredit"] == pytest.approx(credit, abs=1e-10)
+    for state, browser_state in zip(expected, actual):
         for entity in ("ball", "ai", "cpu", "scores"):
             for name, value in state[entity].items():
                 assert browser_state[entity][name] == pytest.approx(value, abs=1e-9)
+
+
+def test_browser_returns_cross_the_court_in_at_most_four_wall_hits(browser, web_site):
+    """Follow both edges of each paddle, including a shot into the nearest wall."""
+    crossings = run_browser(browser, web_site, """
+      const core = PongCore;
+      const model = core.validateModel(await (await fetch("./assets/model.json")).json());
+      function cross(side, edge, nearWall) {
+        const state = core.createState(() => 0.5);
+        const ball = state.ball;
+        const direction = side === "cpu" ? 1 : -1;
+        const paddle = state[side];
+        if (nearWall) paddle.x = edge < 0 ? 50 : core.WIDTH - 50;
+        Object.assign(ball, {
+          x: paddle.x + edge * 43, y: side === "cpu" ? 16 : 484,
+          vx: edge * 4, vy: -direction * 2,
+        });
+        const speed = Math.hypot(ball.vx, ball.vy);
+        core.step(state, model);
+        if (direction * ball.vy <= 0 || (edge !== 0 && edge * ball.vx <= 0)) {
+          throw new Error("Wrong return direction");
+        }
+        let walls = 0;
+        for (let i = 0; i < 1000; i++) {
+          if (Math.abs(Math.hypot(ball.vx, ball.vy) - speed) > 1e-10) throw new Error("Speed changed");
+          if (direction > 0 ? ball.y >= 484 : ball.y <= 16) return walls;
+          const previous = ball.vx;
+          core.step(state, model);
+          if (previous * ball.vx < 0) walls++;
+        }
+        throw new Error(`Return from ${side} did not reach the opposite paddle`);
+      }
+      const results = {edges: [], centers: []};
+      for (const side of ["cpu", "ai"]) {
+        for (const edge of [-1, 1]) {
+          results.edges.push(cross(side, edge, false), cross(side, edge, true));
+        }
+        results.centers.push(cross(side, 0, false));
+      }
+      return results;
+    """)
+    assert all(3 <= walls <= 4 for walls in crossings["edges"])
+    assert crossings["centers"] == [0, 0]
 
 
 @pytest.mark.parametrize("reduced", [False, True])

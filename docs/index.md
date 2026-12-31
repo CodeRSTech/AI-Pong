@@ -2,17 +2,17 @@
 
 <img class="landing-logo" src="logo/wide-logo.svg" alt="AI Pong — Evolutionary Algorithms">
 
-!!! tip "Quick introduction"
-    Most people know Pong from an inbuilt TV Game, DxBall or any other similar game. There are usually two players, each controlling a paddle to hit a ball back and forth. If a player misses, the other scores a point.
-    [Play Pong online](https://www.ponggame.org/)
+In Pong, a missed return gives your opponent a point. AI-Pong starts with
+a population of neural networks that each control a paddle against the CPU.
+Every player gets its own court and the same three choices: move left,
+stay still or move right.
 
-Imagine starting with a room full of Pong players who have never seen the game.
-Each player has a tiny brain (a neural network) that helps decide its moves.
-After a generation of games, the algorithm breeds the best players to create the next population. 
-Then the games begin again.
+The players learn across generations. After a timed game, the highest-ranked
+players face a shared set of validation scenarios. The results help decide
+which networks to keep and which to combine to make new players.
 
-You can watch a single game as the population trains while others play in the background (or even run it without a window) Either way, the interesting part is not just the score:
-it's seeing how a players learn how to play over multiple generations.
+Watch one court in the Arcade window to see how a network makes a move, or
+train without a window and replay the saved winner later.
 
 !!! note "An experiment, not a promise"
     Training does not guarantee a strong player. The displayed game is one

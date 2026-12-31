@@ -10,11 +10,29 @@ performance is not a guarantee of reliability.
     current three-output Python model. Current training checkpoints cannot be
     exported for the browser.
 
-The browser uses seven normalized observations,
-tanh/ReLU/sigmoid layers, and two actions thresholded strictly above 0.5. Both active
-actions cancel each other; neither active action leaves the paddle still.
-Simulation uses the original 476 x 500 coordinates and is rotated only for
-display in the existing CSS court.
+## Reading a rally
+
+Watch the green paddle as the ball rebounds. It gets seven numbers on each
+step: the ball's position and direction, the paddle's position, and the
+horizontal and vertical gaps between them. It doesn't get the predicted
+interception point or the CPU's position.
+
+The network processes these normalized inputs through tanh, ReLU and sigmoid
+layers. An output is active only above 0.5. Exactly one active direction moves
+the paddle; both or neither leave it still. The browser rotates the 476 x 500
+simulation for display, so left and right in the simulation become down and
+up on screen. The [current Python network](architecture/neural-network.md)
+also has an explicit **Stay** output.
+
+An edge hit steers the ball more than a center hit. In the browser, the
+outgoing angle stops at 75° from straight across the court, without changing
+the ball's speed. Even starting next to a wall, the ball can hit the walls
+at most four times before reaching the opposite paddle's line.
+
+The demo runs one decision per tick at 144 ticks per second, independent of
+display refresh rate. A steep shot no longer speeds up the paddles.
+[Python training](architecture/simulation-rendering.md#fast-forward) retains
+its own angle limit and fast-forward policy.
 
 ## Export a new checkpoint
 
@@ -60,11 +78,7 @@ and re-serves after misses. Pause/resume is available; reduced-motion visitors
 start paused. Hidden tabs and offscreen courts suspend without accumulating
 simulation time or discarding a manual pause.
 
-The browser uses 144 normal-time ticks per second for watchable playback,
-independent of display refresh rate. Each tick can include extra decisions
-under the same shallow-angle fast-forward policy as Python; the ball velocity
-and observations are unchanged. This is deliberately slower than the Python
-training runner's multi-step updates. No audio is played.
+No audio is played.
 Missing or malformed JSON produces an explicit unavailable message and a
 console error, not fake model-controlled gameplay. Without JavaScript the court
 remains a static illustration.
@@ -76,7 +90,8 @@ JSON in sync using the export command above.
 ## Coverage
 
 `python -m pytest tests/test_web_model.py tests/test_web_demo.py` covers export
-validation and browser/PyTorch parity. Browser coverage uses an installed
+validation, browser/PyTorch inference parity, ordinary physical steps, and
+full crossings after edge hits on both paddles. Browser coverage uses an installed
 Chromium-family browser (Edge, Chrome, or Chromium), or the executable selected
 by `PONG_TEST_BROWSER`; it skips explicitly when none is available. Existing
 deployment tests exercise asset assembly on Linux with Bash.
