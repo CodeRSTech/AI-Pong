@@ -5,7 +5,9 @@
   const HEIGHT = 500;
   const SPEED = 2.5;
   const STEP_SECONDS = 1 / 144;
-  const MAX_STEPS_PER_TICK = 5;
+  // Between contact planes (468 units), 75° travels 1,747 units sideways:
+  // less than four wall spans (4 × 464), even starting next to a wall.
+  const MAX_RETURN_ANGLE = 75 * Math.PI / 180;
   const ACTION_LEFT = 0;
   const ACTION_RIGHT = 1;
   const ACTIVATION = Object.freeze({TANH: "tanh", RELU: "relu", SIGMOID: "sigmoid"});
@@ -82,7 +84,6 @@
       ai: {x: WIDTH / 2, y: HEIGHT - 5, width: 80, height: 10},
       cpu: {x: WIDTH / 2, y: 5, width: 80, height: 10},
       scores: {ai: 0, cpu: 0},
-      fastForwardCredit: 0,
     };
     serve(state, random);
     return state;
@@ -109,7 +110,7 @@
     const magnitude = Math.hypot(ball.vx, ball.vy);
     const offset = clamp((ball.x - paddle.x) / (paddle.width / 2), -1, 1);
     const angle = clamp(Math.atan2(ball.vx, Math.abs(ball.vy)) + offset * Math.PI / 6,
-      -89 * Math.PI / 180, 89 * Math.PI / 180);
+      -MAX_RETURN_ANGLE, MAX_RETURN_ANGLE);
     ball.vx = magnitude * Math.sin(angle);
     ball.vy = magnitude * Math.cos(angle) * (isCPU ? 1 : -1);
     ball.y = paddle.y + (isCPU ? 1 : -1) * (paddle.height + ball.height) / 2;
@@ -143,33 +144,16 @@
     return {left: entity.y / HEIGHT * 100, top: (1 - entity.x / WIDTH) * 100};
   }
 
-  function fastForwardMultiplier(vx, vy) {
-    if (!Number.isFinite(vx) || !Number.isFinite(vy) || (vx === 0 && vy === 0)) {
-      throw new Error("Ball velocity must be finite and nonzero for fast-forward.");
-    }
-    const angle = Math.atan2(Math.abs(vy), Math.abs(vx));
-    return 1 + 4 * Math.max(0, 1 - angle / (Math.PI / 6));
-  }
-
-  function budgetStep(state, model, random = Math.random) {
-    state.fastForwardCredit += 1;
-    for (let i = 0; i < MAX_STEPS_PER_TICK; i++) {
-      const cost = 1 / fastForwardMultiplier(state.ball.vx, state.ball.vy);
-      if (state.fastForwardCredit + 1e-12 < cost) break;
-      state.fastForwardCredit = Math.max(0, state.fastForwardCredit - cost);
-      step(state, model, random);
-    }
-  }
-
   function advance(state, model, elapsed, remainder = 0, random = Math.random) {
     let accumulated = remainder + clamp(elapsed, 0, 0.1);
     while (accumulated >= STEP_SECONDS) {
-      budgetStep(state, model, random);
+      // Training can fast-forward shallow shots; keep both paddles at real speed here.
+      step(state, model, random);
       accumulated -= STEP_SECONDS;
     }
     return accumulated;
   }
 
   root.PongCore = {WIDTH, HEIGHT, STEP_SECONDS, validateModel, predict, observe,
-    createState, moveAI, step, budgetStep, fastForwardMultiplier, displayPosition, advance};
+    createState, moveAI, step, displayPosition, advance};
 })(globalThis);

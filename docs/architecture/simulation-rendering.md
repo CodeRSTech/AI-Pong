@@ -69,8 +69,10 @@ The angle is constrained to remain directed away from the paddle, and speed
 is preserved. A ball moving toward an overlapping paddle is placed just
 outside it after a hit, preventing repeated hits from one overlap. Wall and
 score checks still precede paddle checks; in particular, crossing the scoring
-boundary takes precedence over a simultaneous overlap. The browser demo uses
-the same rules. Runs recorded before this physics change are not directly
+boundary takes precedence over a simultaneous overlap. The
+[browser demo](../web-demo.md#reading-a-rally) shares this collision order
+but limits returns to 75° from the paddle normal and runs without fast-forward.
+Runs recorded before this physics change are not directly
 comparable to new runs without accounting for it.
 
 Rendered games generate short paddle-hit, wall-bounce, and scoring tones with Pyglet's synthesis API, so no audio files or new dependencies are needed. Only the displayed zone plays audio, with per-event cooldowns to keep rapid rallies from becoming noisy. Sound is enabled by default in `src.main` and `src.tester`; pass `--no-sound` to either command to disable it. The headless trainer is silent, and audio events do not affect physics or fitness.

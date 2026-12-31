@@ -72,7 +72,8 @@ The old impact steering also used floor division: for an 80-pixel paddle,
 offsets of -20 and +20 pixels produced -30° and 0° changes respectively.
 That asymmetry was not the intended continuous, symmetric response. The
 current simulation now separates a paddle contact and uses continuous signed
-steering, with up to 30° at either edge; browser physics matches. See
+steering, with up to 30° at either edge. The [browser demo](web-demo.md#reading-a-rally)
+shares this steering but caps the final angle more tightly and omits fast-forward. See
 [simulation rules](architecture/simulation-rendering.md). These changes
 address confirmed physics defects, not proof that all near misses or the
 observed right-side tendency are fixed. Old trace results and old training

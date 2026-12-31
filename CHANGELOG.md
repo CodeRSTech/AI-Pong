@@ -6,6 +6,10 @@ Notable project changes are recorded here. This changelog may not include every 
 
 ### Changed
 
+- Rework the homepage around a paddle decision, selection and a one-generation
+  quickstart. Add the Author Portfolio link to the footer.
+- Limit browser demo returns to four wall hits per crossing and keep paddle
+  decisions at a steady rate on steep shots. Python training is unchanged.
 - Make `--difficulty` affect CPU reaction after inbound wall bounces as well as
   serve difficulty. CPU speed is unchanged across difficulties; reaction time
   scales with remaining ball flight instead of a fixed pause. Older checkpoints
